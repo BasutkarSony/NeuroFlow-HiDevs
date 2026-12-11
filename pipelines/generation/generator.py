@@ -73,7 +73,7 @@ class RAGGenerator:
             input_tokens,
             output_tokens,
             latency_ms,
-            [str(getattr(chunk, "chunk_id", chunk.get("chunk_id") if isinstance(chunk, dict) else "")) for chunk in context_result.get("chunks_used", []) if getattr(chunk, "chunk_id", chunk.get("chunk_id") if isinstance(chunk, dict) else None)],
+            self._chunk_ids(context_result.get("chunks_used", [])),
             self.client_id,
         )
 
@@ -144,9 +144,11 @@ class RAGGenerator:
             ),
             self._count_tokens(generation),
             latency_ms,
+            self._chunk_ids(context_result.get("chunks_used", [])),
+            self.client_id,
         )
 
-        self._enqueue_evaluation(run_id)
+        await self._enqueue_evaluation(run_id)
 
         yield {
             "type": "done",
@@ -254,6 +256,15 @@ class RAGGenerator:
                 logging.getLogger(__name__).exception(
                     "Could not enqueue evaluation job for run %s", run_id
                 )
+
+    @staticmethod
+    def _chunk_ids(chunks: list[Any]) -> list[str]:
+        identifiers = []
+        for chunk in chunks:
+            value = chunk.get("chunk_id") if isinstance(chunk, dict) else getattr(chunk, "chunk_id", None)
+            if value:
+                identifiers.append(str(value))
+        return identifiers
 
     @staticmethod
     def _extract_delta(token: Any) -> str:

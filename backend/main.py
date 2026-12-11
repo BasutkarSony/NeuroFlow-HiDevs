@@ -75,6 +75,20 @@ async def lifespan(app: FastAPI):
             settings.auth_client_id,
         )
         await pool.execute(
+            """
+            UPDATE pipeline_runs pr
+            SET client_id = COALESCE(p.client_id, $1)
+            FROM pipelines p
+            WHERE pr.pipeline_id = p.id
+              AND pr.client_id IS NULL
+            """,
+            settings.auth_client_id,
+        )
+        await pool.execute(
+            "UPDATE pipeline_runs SET client_id = $1 WHERE client_id IS NULL",
+            settings.auth_client_id,
+        )
+        await pool.execute(
             "UPDATE finetune_jobs SET client_id = $1 WHERE client_id IS NULL",
             settings.auth_client_id,
         )

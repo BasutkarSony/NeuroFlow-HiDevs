@@ -88,7 +88,8 @@ async def get_pipeline(
         """
         SELECT p.*, AVG(e.overall_score) AS average_eval_score
         FROM pipelines p
-        LEFT JOIN pipeline_runs pr ON pr.pipeline_id = p.id
+        LEFT JOIN pipeline_runs pr
+            ON pr.pipeline_id = p.id AND pr.client_id = p.client_id
         LEFT JOIN evaluations e ON e.run_id = pr.id
         WHERE p.id = $1::uuid AND p.client_id = $2
         GROUP BY p.id

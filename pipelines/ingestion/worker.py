@@ -8,6 +8,7 @@ from arq.worker import Retry
 from opentelemetry import trace
 
 from config import get_settings
+from db.migrations import ensure_schema
 from pipelines.ingestion.pipeline import process_document
 from pipelines.ingestion.repository import DocumentRepository
 from providers.openai_provider import OpenAIProvider
@@ -149,11 +150,11 @@ async def evaluate_generation(ctx, run_id: str, client_id: str):
         chunk_rows = await db.fetch(
             """
             SELECT c.id, c.content
-            FROM unnest($1::uuid[]) WITH ORDINALITY AS selected(id, position)
+            FROM unnest($1::uuid[]) WITH ORDINALITY AS selected(id, ordinality)
             JOIN chunks c ON c.id = selected.id
             JOIN documents d ON d.id = c.document_id
             WHERE d.metadata->>'client_id' = $2
-            ORDER BY selected.position
+            ORDER BY selected.ordinality
             """,
             chunk_ids,
             client_id,
@@ -234,12 +235,17 @@ async def recover_evaluation_jobs(ctx):
         """
     )
     for row in rows:
-        await ctx["redis"].enqueue_job(
-            "evaluate_generation",
-            str(row["run_id"]),
-            row["client_id"],
-            _job_id=f"evaluation:{row['run_id']}",
-        )
+        try:
+            await ctx["redis"].enqueue_job(
+                "evaluate_generation",
+                str(row["run_id"]),
+                row["client_id"],
+                _job_id=f"evaluation:{row['run_id']}",
+            )
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Could not requeue evaluation for run %s", row["run_id"]
+            )
 
 
 async def startup(ctx):
@@ -250,6 +256,7 @@ async def startup(ctx):
         max_size=5,
         command_timeout=60,
     )
+    await ensure_schema(pool)
     ctx["pool"] = pool
     ctx["db"] = DocumentRepository(pool)
     ctx["tracer"] = trace.get_tracer("neuroflow.ingestion.worker")

@@ -43,7 +43,8 @@ CREATE INDEX chunks_content_fts_idx
 -- Pipelines and runs
 CREATE TABLE pipelines (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    client_id TEXT,
     config JSONB NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     version INTEGER NOT NULL DEFAULT 1,

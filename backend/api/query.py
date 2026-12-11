@@ -171,8 +171,8 @@ async def query(
                 context_result,
                 queue,
                 db,
-                http_request.app.state.ingestion_queue,
                 current_user.client_id,
+                getattr(getattr(getattr(http_request, "app", None), "state", None), "ingestion_queue", None),
             )
         )
 
@@ -182,9 +182,13 @@ async def query(
     generator = RAGGenerator(
         provider=provider,
         db=db,
-        redis=http_request.app.state.ingestion_queue,
-        client_id=current_user.client_id,
     )
+    generator.redis = getattr(
+        getattr(getattr(http_request, "app", None), "state", None),
+        "ingestion_queue",
+        None,
+    )
+    generator.client_id = current_user.client_id
 
     try:
         result = await generator.generate(
@@ -288,8 +292,8 @@ async def _run_stream(
     context_result: dict[str, Any],
     queue: asyncio.Queue,
     db,
-    redis,
     client_id: str,
+    redis=None,
 ) -> None:
     try:
         sources = context_result.get("sources", [])
@@ -318,9 +322,9 @@ async def _run_stream(
         generator = RAGGenerator(
             provider=provider,
             db=db,
-            redis=redis,
-            client_id=client_id,
         )
+        generator.redis = redis
+        generator.client_id = client_id
 
         async for event in generator.stream(
             query=query,

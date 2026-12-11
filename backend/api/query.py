@@ -170,6 +170,7 @@ async def query(
                 context_result,
                 queue,
                 db,
+                current_user.client_id,
             )
         )
 
@@ -192,9 +193,10 @@ async def query(
             """
             UPDATE pipeline_runs
             SET status = 'failed'
-            WHERE id = $1::uuid
+            WHERE id = $1::uuid AND client_id = $2
             """,
             run_id,
+            current_user.client_id,
         )
         raise HTTPException(
             status_code=502,
@@ -282,6 +284,7 @@ async def _run_stream(
     context_result: dict[str, Any],
     queue: asyncio.Queue,
     db,
+    client_id: str,
 ) -> None:
     try:
         sources = context_result.get("sources", [])
@@ -319,13 +322,23 @@ async def _run_stream(
         ):
             await queue.put(event)
 
-    except Exception as exc:
+    except Exception:
+        await db.execute(
+            """
+            UPDATE pipeline_runs
+            SET status = 'failed'
+            WHERE id = $1::uuid AND client_id = $2
+            """,
+            run_id,
+            client_id,
+        )
         await queue.put(
             {
                 "type": "error",
-                "message": str(exc),
+                "message": "The query could not be completed. Please retry.",
             }
         )
+        await queue.put({"type": "done", "run_id": run_id})
 
 
 _provider = None

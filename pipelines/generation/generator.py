@@ -261,7 +261,11 @@ class RAGGenerator:
     def _chunk_ids(chunks: list[Any]) -> list[str]:
         identifiers = []
         for chunk in chunks:
-            value = chunk.get("chunk_id") if isinstance(chunk, dict) else getattr(chunk, "chunk_id", None)
+            value = (
+                chunk.get("chunk_id")
+                if isinstance(chunk, dict)
+                else getattr(chunk, "chunk_id", None)
+            )
             if value:
                 identifiers.append(str(value))
         return identifiers

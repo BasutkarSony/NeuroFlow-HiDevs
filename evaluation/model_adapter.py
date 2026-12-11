@@ -59,6 +59,14 @@ class EvaluationModelAdapter:
         verdict = result.get("verdict") if isinstance(result, dict) else result
         return self._normalize_verdict(verdict)
 
+    async def check_claims(self, claims: list[str], context: str) -> list[str]:
+        return await asyncio.gather(
+            *[
+                self.check_claim(claim, context)
+                for claim in claims
+            ]
+        )
+
     async def generate_questions(self, answer: str, count: int = 4) -> list[str]:
         result = await self._complete_json(
             "Generate concise questions that the answer directly addresses. "

@@ -57,6 +57,7 @@ async def test_pipeline_detail_hides_another_tenants_pipeline(monkeypatch):
     assert exc.value.status_code == 404
     assert db.calls[0][1] == ("11111111-1111-4111-8111-111111111111", "tenant-b")
     assert "p.client_id = $2" in db.calls[0][0]
+    assert "pr.client_id = p.client_id" in db.calls[0][0]
 
 
 @pytest.mark.asyncio

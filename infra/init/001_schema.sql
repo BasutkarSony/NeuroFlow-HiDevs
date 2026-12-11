@@ -55,6 +55,7 @@ CREATE TABLE pipelines (
 CREATE TABLE pipeline_runs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pipeline_id UUID REFERENCES pipelines(id),
+    client_id TEXT,
     pipeline_version INTEGER,
     query TEXT NOT NULL,
     retrieved_chunk_ids UUID[],

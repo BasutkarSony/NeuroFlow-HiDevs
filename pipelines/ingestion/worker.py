@@ -162,7 +162,7 @@ async def evaluate_generation(ctx, run_id: str, client_id: str):
             raise ValueError("Retrieved evaluation context is incomplete for this tenant")
 
         chunks = [row["content"] for row in chunk_rows]
-        context = "\\n\\n".join(chunks)
+        context = "\n\n".join(chunks)
         await db.execute(
             """
             UPDATE evaluation_jobs
@@ -258,6 +258,22 @@ async def startup(ctx):
         if settings.llm_api_key
         else None
     )
+    ctx["tracer"] = trace.get_tracer("neuroflow.worker")
+    if ctx["provider"] is not None:
+        from providers.router import ModelRouter
+
+        # Seed a default judge-capable route only when no routing config exists.
+        await ctx["redis"].set(
+            "router:models",
+            '[{"model":"gpt-4o-mini","provider":"openai","capabilities":{"judge":true}}]',
+            nx=True,
+        )
+        ctx["model_router"] = ModelRouter(
+            redis_client=ctx["redis"],
+            providers={"openai": ctx["provider"]},
+        )
+    else:
+        ctx["model_router"] = None
     await recover_ingestion_documents(ctx)
     await recover_evaluation_jobs(ctx)
 

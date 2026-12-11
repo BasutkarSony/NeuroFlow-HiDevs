@@ -175,10 +175,40 @@ async def query(
 
         return {"run_id": run_id}
 
-    raise HTTPException(
-        status_code=501,
-        detail="Non-streaming generation requires a configured LLM provider.",
+    run_id = await _create_run(db, request)
+    generator = RAGGenerator(
+        provider=provider,
+        db=db,
     )
+
+    try:
+        result = await generator.generate(
+            query=request.query,
+            context_result=context_result,
+            run_id=run_id,
+        )
+    except Exception as exc:
+        await db.execute(
+            """
+            UPDATE pipeline_runs
+            SET status = 'failed'
+            WHERE id = $1::uuid
+            """,
+            run_id,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "error": "generation_failed",
+                "message": "The query could not be completed. Please retry.",
+            },
+        ) from exc
+
+    return {
+        **result,
+        "sources": context_result.get("sources", []),
+        "retrieved_chunk_count": len(context_result.get("chunks_used", [])),
+    }
 
 
 @router.get("/query/{run_id}/stream")

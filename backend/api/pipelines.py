@@ -276,11 +276,13 @@ async def pipeline_analytics(
             "p95": percentile(latencies, 0.95),
             "p99": percentile(latencies, 0.99),
         },
-        "average_scores": {
+        "average_generation_latency_ms": average("latency_ms"),
+        "average_evaluation_scores": {
             "faithfulness": average("faithfulness"),
             "answer_relevance": average("answer_relevance"),
             "context_precision": average("context_precision"),
             "context_recall": average("context_recall"),
             "overall": average("overall_score"),
         },
+        "queries_per_day": {},
     }

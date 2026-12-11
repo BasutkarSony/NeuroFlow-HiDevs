@@ -146,7 +146,9 @@ async def extract_training_pairs(
               AND EXISTS (
                   SELECT 1 FROM pipeline_runs pr
                   JOIN pipelines p ON p.id = pr.pipeline_id
-                  WHERE pr.id = training_pairs.run_id AND p.client_id = $3
+                  WHERE pr.id = training_pairs.run_id
+                    AND p.client_id = $3
+                    AND pr.client_id = p.client_id
               )
             """,
             job_id,

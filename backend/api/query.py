@@ -36,6 +36,7 @@ class QueryRequest(BaseModel):
 
 
 _active_streams: dict[str, asyncio.Queue] = {}
+_active_stream_owners: dict[str, str] = {}
 
 
 @router.post("/query")
@@ -158,6 +159,7 @@ async def query(
 
         queue: asyncio.Queue = asyncio.Queue()
         _active_streams[run_id] = queue
+        _active_stream_owners[run_id] = current_user.client_id
         queue_depth.set(len(_active_streams))
 
         asyncio.create_task(
@@ -179,10 +181,13 @@ async def query(
 
 
 @router.get("/query/{run_id}/stream")
-async def query_stream(run_id: str):
+async def query_stream(
+    run_id: str,
+    current_user: ClientProfile = Depends(require_scope("query")),
+):
     queue = _active_streams.get(run_id)
 
-    if queue is None:
+    if queue is None or _active_stream_owners.get(run_id) != current_user.client_id:
         raise HTTPException(
             status_code=404,
             detail="Stream not found.",
@@ -202,6 +207,7 @@ async def query_stream(run_id: str):
                     break
         finally:
             _active_streams.pop(run_id, None)
+            _active_stream_owners.pop(run_id, None)
             queue_depth.set(len(_active_streams))
 
     return EventSourceResponse(

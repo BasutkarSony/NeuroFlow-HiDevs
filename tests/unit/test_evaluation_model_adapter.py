@@ -61,3 +61,17 @@ async def test_adapter_rejects_invalid_verdicts():
 
     with pytest.raises(ValueError, match="invalid verdict"):
         await adapter.check_claim("A claim", "Some context")
+
+
+@pytest.mark.asyncio
+async def test_adapter_checks_multiple_claims():
+    provider = FakeProvider([
+        '{"verdict":"yes"}',
+        '{"verdict":"no"}',
+    ])
+    adapter = EvaluationModelAdapter(provider)
+
+    assert await adapter.check_claims(["Supported", "Unsupported"], "Evidence") == [
+        "yes",
+        "no",
+    ]

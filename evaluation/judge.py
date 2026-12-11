@@ -13,6 +13,7 @@ from evaluation.metrics.context_recall import (
 from evaluation.metrics.faithfulness import (
     evaluate_faithfulness,
 )
+from providers.router import RoutingCriteria
 
 
 class EvaluationJudge:
@@ -26,10 +27,11 @@ class EvaluationJudge:
         self.model_router = model_router
         self.tracer = tracer
 
-    def _evaluation_model(self):
-        return self.model_router.get_provider(
-            task_type="evaluation"
+    async def _evaluation_model(self):
+        provider, _model_name = await self.model_router.route(
+            RoutingCriteria(task_type="evaluation")
         )
+        return provider
 
     async def evaluate(
         self,
@@ -40,7 +42,7 @@ class EvaluationJudge:
         context: str,
         chunks: list[str],
     ) -> dict[str, Any]:
-        model = self._evaluation_model()
+        model = await self._evaluation_model()
 
         class MetricJudge:
             async def extract_claims(self, answer):

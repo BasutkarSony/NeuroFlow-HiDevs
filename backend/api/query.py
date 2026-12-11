@@ -156,7 +156,7 @@ async def query(
     retrieval_latency.labels(strategy="hybrid").observe(time.perf_counter() - retrieval_start)
 
     if request.stream:
-        run_id = await _create_run(db, request)
+        run_id = await _create_run(db, request, current_user.client_id)
 
         queue: asyncio.Queue = asyncio.Queue()
         _active_streams[run_id] = queue
@@ -250,22 +250,26 @@ async def query_stream(
 async def _create_run(
     db,
     request: QueryRequest,
+    client_id: str,
 ) -> str:
     row = await db.fetchrow(
         """
         INSERT INTO pipeline_runs (
             pipeline_id,
+            client_id,
             query,
             status
         )
         VALUES (
             $1::uuid,
             $2,
+            $3,
             'running'
         )
         RETURNING id
         """,
         request.pipeline_id,
+        client_id,
         request.query,
     )
 

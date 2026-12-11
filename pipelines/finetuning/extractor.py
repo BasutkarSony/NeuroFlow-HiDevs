@@ -96,6 +96,7 @@ async def extract_training_pairs(
         JOIN pipelines p ON p.id = pr.pipeline_id
         LEFT JOIN evaluations e ON e.run_id = pr.id
         WHERE p.client_id = $1
+          AND pr.client_id = p.client_id
           AND tp.quality_score >= 0.82
           AND tp.included_in_job IS NULL
           AND (e.user_rating >= 4 OR e.user_rating IS NULL)

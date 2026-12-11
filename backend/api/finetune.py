@@ -32,7 +32,7 @@ class FinetuneRequest(BaseModel):
 
 
 @router.get("/training-data/preview")
-async def preview_training_data():
+async def preview_training_data(current_user: ClientProfile = Depends(require_scope("query"))):
     db = db_pool.get_pool()
 
     rows = await db.fetch(
@@ -44,16 +44,17 @@ async def preview_training_data():
             tp.assistant_message,
             tp.quality_score
         FROM training_pairs tp
-        JOIN pipeline_runs pr
-            ON pr.id = tp.run_id
-        LEFT JOIN evaluations e
-            ON e.run_id = pr.id
-        WHERE tp.quality_score >= 0.82
+        JOIN pipeline_runs pr ON pr.id = tp.run_id
+        JOIN pipelines p ON p.id = pr.pipeline_id
+        LEFT JOIN evaluations e ON e.run_id = pr.id
+        WHERE p.client_id = $1
+          AND tp.quality_score >= 0.82
           AND tp.included_in_job IS NULL
           AND (e.user_rating >= 4 OR e.user_rating IS NULL)
         ORDER BY tp.created_at ASC
         LIMIT 5
-        """
+        """,
+        current_user.client_id,
     )
 
     return {
@@ -73,6 +74,7 @@ async def create_finetune_job(
     pairs = await extract_training_pairs(
         db,
         job_id,
+        current_user.client_id,
     )
 
     if not pairs:
@@ -103,7 +105,8 @@ async def create_finetune_job(
             base_model,
             status,
             training_pair_count,
-            mlflow_run_id
+            mlflow_run_id,
+            client_id
         )
         VALUES (
             $1::uuid,
@@ -111,7 +114,8 @@ async def create_finetune_job(
             $3,
             'submitted',
             $4,
-            $5
+            $5,
+            $6
         )
         """,
         job_id,
@@ -119,6 +123,7 @@ async def create_finetune_job(
         request.base_model,
         len(pairs),
         mlflow_run_id,
+        current_user.client_id,
     )
 
     return {
@@ -130,7 +135,7 @@ async def create_finetune_job(
 
 
 @router.get("/jobs")
-async def list_finetune_jobs():
+async def list_finetune_jobs(current_user: ClientProfile = Depends(require_scope("query"))):
     db = db_pool.get_pool()
 
     rows = await db.fetch(
@@ -146,8 +151,10 @@ async def list_finetune_jobs():
             created_at,
             completed_at
         FROM finetune_jobs
+        WHERE client_id = $1
         ORDER BY created_at DESC
-        """
+        """,
+        current_user.client_id,
     )
 
     return [
@@ -167,16 +174,17 @@ async def list_finetune_jobs():
 
 
 @router.get("/jobs/{job_id}")
-async def get_finetune_job(job_id: str):
+async def get_finetune_job(job_id: str, current_user: ClientProfile = Depends(require_scope("query"))):
     db = db_pool.get_pool()
 
     row = await db.fetchrow(
         """
         SELECT *
         FROM finetune_jobs
-        WHERE id = $1::uuid
+        WHERE id = $1::uuid AND client_id = $2
         """,
         job_id,
+        current_user.client_id,
     )
 
     if row is None:

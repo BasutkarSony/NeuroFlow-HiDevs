@@ -172,7 +172,11 @@ async def query(
                 queue,
                 db,
                 current_user.client_id,
-                getattr(getattr(getattr(http_request, "app", None), "state", None), "ingestion_queue", None),
+                getattr(
+                    getattr(getattr(http_request, "app", None), "state", None),
+                    "ingestion_queue",
+                    None,
+                ),
             )
         )
 

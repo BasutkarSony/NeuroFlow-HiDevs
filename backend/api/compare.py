@@ -85,21 +85,26 @@ async def _run_pipeline(
             latency_ms = $2,
             status = 'complete'
         WHERE id = $3::uuid
+          AND client_id = $4
         """,
         generation,
         total_latency,
         run_id,
+        client_id,
     )
 
     evaluation = await db.fetchrow(
         """
-        SELECT overall_score
-        FROM evaluations
-        WHERE run_id = $1::uuid
-        ORDER BY evaluated_at DESC
+        SELECT e.overall_score
+        FROM evaluations e
+        JOIN pipeline_runs pr ON pr.id = e.run_id
+        WHERE e.run_id = $1::uuid
+          AND pr.client_id = $2
+        ORDER BY e.evaluated_at DESC
         LIMIT 1
         """,
         run_id,
+        client_id,
     )
 
     return {

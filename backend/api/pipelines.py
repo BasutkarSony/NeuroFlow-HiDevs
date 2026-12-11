@@ -53,7 +53,7 @@ async def list_pipelines(
                MAX(pr.created_at) AS last_run,
                AVG(e.overall_score) AS average_eval_score
         FROM pipelines p
-        LEFT JOIN pipeline_runs pr ON pr.pipeline_id = p.id
+        LEFT JOIN pipeline_runs pr ON pr.pipeline_id = p.id AND pr.client_id = p.client_id
         LEFT JOIN evaluations e ON e.run_id = pr.id
         WHERE p.client_id = $1 AND p.status != 'archived'
         GROUP BY p.id
@@ -193,7 +193,7 @@ async def pipeline_runs(
         FROM pipeline_runs pr
         JOIN pipelines p ON p.id = pr.pipeline_id
         LEFT JOIN evaluations e ON e.run_id = pr.id
-        WHERE pr.pipeline_id = $1::uuid AND p.client_id = $2
+        WHERE pr.pipeline_id = $1::uuid AND p.client_id = $2 AND pr.client_id = $2
         ORDER BY pr.created_at DESC
         LIMIT $3 OFFSET $4
         """,
@@ -247,11 +247,15 @@ async def pipeline_analytics(
                e.context_precision, e.context_recall, e.overall_score,
                pr.input_tokens, pr.output_tokens, pr.created_at
         FROM pipeline_runs pr
+        JOIN pipelines p ON p.id = pr.pipeline_id
         LEFT JOIN evaluations e ON e.run_id = pr.id
         WHERE pr.pipeline_id = $1::uuid
+          AND pr.client_id = $2
+          AND p.client_id = $2
         ORDER BY pr.created_at DESC
         """,
         pipeline_id,
+        current_user.client_id,
     )
 
     latencies = [float(row["latency_ms"]) for row in rows if row["latency_ms"] is not None]

@@ -74,9 +74,10 @@ async def query(
             """
             SELECT config
             FROM pipelines
-            WHERE id = $1::uuid
+            WHERE id = $1::uuid AND client_id = $2
         """,
             request.pipeline_id,
+            current_user.client_id,
         )
 
         if pipeline_row is None:

@@ -16,27 +16,13 @@ except ImportError:
 async def evaluation_stream(
     current_user: ClientProfile = Depends(require_scope("query")),
 ):
-    async def events():
-        if redis is None:
-            yield {"event": "error", "data": json.dumps({"message": "Redis client unavailable"})}
-            return
-
-        client = redis.from_url("redis://localhost:6379", decode_responses=True)
-        pubsub = client.pubsub()
-
-        try:
-            await pubsub.subscribe("evaluations:new")
-            while True:
-                message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0)
-                if message and message.get("type") == "message":
-                    yield {"event": "evaluation", "data": message["data"]}
-                await asyncio.sleep(0.1)
-        finally:
-            await pubsub.unsubscribe("evaluations:new")
-            await pubsub.close()
-            await client.close()
-
-    return EventSourceResponse(events(), ping=15)
+    # The current publisher uses one shared Redis channel without tenant
+    # identity. Do not expose cross-tenant events until publishers and
+    # subscribers use tenant-scoped channels.
+    raise HTTPException(
+        status_code=503,
+        detail="Tenant-scoped evaluation streaming is not available yet.",
+    )
 
 
 @router.get("/evaluations/{run_id}")

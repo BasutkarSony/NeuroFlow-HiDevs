@@ -34,12 +34,12 @@ class EvaluationJudge:
     async def evaluate(
         self,
         run_id: str,
+        client_id: str,
         query: str,
         answer: str,
         context: str,
         chunks: list[str],
     ) -> dict[str, Any]:
-
         model = self._evaluation_model()
 
         class MetricJudge:
@@ -172,14 +172,14 @@ class EvaluationJudge:
                     context_recall,
                 )
 
-        await self._save_evaluation(result)
+        await self._save_evaluation(result, client_id)
 
         if overall_score > 0.8:
             await self._create_training_pair(
                 run_id,
+                client_id,
                 query,
                 answer,
-                context,
                 result,
             )
 
@@ -188,6 +188,7 @@ class EvaluationJudge:
     async def _save_evaluation(
         self,
         result: dict[str, Any],
+        client_id: str,
     ) -> None:
         await self.db.execute(
             """
@@ -200,15 +201,17 @@ class EvaluationJudge:
                 overall_score,
                 metadata
             )
-            VALUES (
-                $1::uuid,
+            SELECT
+                pr.id,
                 $2,
                 $3,
                 $4,
                 $5,
                 $6,
                 $7::jsonb
-            )
+            FROM pipeline_runs pr
+            WHERE pr.id = $1::uuid
+              AND pr.client_id = $8
             """,
             result["run_id"],
             result["faithfulness"],
@@ -217,40 +220,51 @@ class EvaluationJudge:
             result["context_recall"],
             result["overall_score"],
             "{}",
+            client_id,
         )
 
     async def _create_training_pair(
         self,
-        run_id,
-        query,
-        answer,
-        context,
-        result,
-    ):
+        run_id: str,
+        client_id: str,
+        query: str,
+        answer: str,
+        result: dict[str, Any],
+    ) -> None:
         await self.db.execute(
             """
             UPDATE pipeline_runs
             SET metadata = COALESCE(metadata, '{}'::jsonb)
                 || '{"candidate_training_pair": true}'::jsonb
             WHERE id = $1::uuid
+              AND client_id = $2
             """,
             run_id,
+            client_id,
         )
 
         await self.db.execute(
             """
             INSERT INTO training_pairs (
                 run_id,
-                query,
-                context,
-                answer,
+                user_message,
+                assistant_message,
                 quality_score
             )
-            VALUES ($1::uuid, $2, $3, $4, $5)
+            SELECT
+                pr.id,
+                $3,
+                $4,
+                $5
+            FROM pipeline_runs pr
+            JOIN pipelines p ON p.id = pr.pipeline_id
+            WHERE pr.id = $1::uuid
+              AND pr.client_id = $2
+              AND p.client_id = pr.client_id
             """,
             run_id,
+            client_id,
             query,
-            context,
             answer,
             result["overall_score"],
         )

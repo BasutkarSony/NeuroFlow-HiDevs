@@ -35,9 +35,8 @@ async def rate_run(
           AND EXISTS (
               SELECT 1
               FROM pipeline_runs pr
-              JOIN pipelines p ON p.id = pr.pipeline_id
               WHERE pr.id = evaluations.run_id
-                AND p.client_id = $3
+                AND pr.client_id = $3
           )
         RETURNING
             run_id,

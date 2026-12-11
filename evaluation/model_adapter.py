@@ -33,7 +33,7 @@ class EvaluationModelAdapter:
             temperature=0,
         )
         raw = response.content.strip()
-        raw = re.sub(r"^\`\`\`(?:json)?\s*|\s*\`\`\`$", "", raw, flags=re.I)
+        raw = re.sub(r"^```(?:json)?\\s*|\\s*```$", "", raw, flags=re.I)
         try:
             return json.loads(raw)
         except json.JSONDecodeError as exc:

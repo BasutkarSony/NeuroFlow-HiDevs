@@ -74,6 +74,10 @@ async def lifespan(app: FastAPI):
             "UPDATE pipelines SET client_id = $1 WHERE client_id IS NULL",
             settings.auth_client_id,
         )
+        await pool.execute(
+            "UPDATE finetune_jobs SET client_id = $1 WHERE client_id IS NULL",
+            settings.auth_client_id,
+        )
         configure_provider(
             OpenAIProvider(
                 model="gpt-4o-mini",

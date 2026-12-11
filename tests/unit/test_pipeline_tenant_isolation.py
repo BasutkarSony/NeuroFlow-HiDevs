@@ -69,7 +69,7 @@ async def test_pipeline_query_configuration_is_tenant_scoped(monkeypatch):
     monkeypatch.setattr(query_api, "classify_prompt_injection", allow_query)
     monkeypatch.setattr(query_api, "db_pool", SimpleNamespace(get_pool=lambda: db))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(HTTPException):
         await query_api.query(
             query_api.QueryRequest(
                 query="Summarize this document.",

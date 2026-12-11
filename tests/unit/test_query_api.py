@@ -119,3 +119,41 @@ async def test_non_streaming_generation_failure_marks_run_failed(
     assert "provider internals" not in str(exc_info.value.detail)
     assert db.executed
     assert "status = 'failed'" in db.executed[0][0]
+    assert "client_id = $2" in db.executed[0][0]
+    assert db.executed[0][1] == (
+        "11111111-1111-4111-8111-111111111111",
+        "tenant-a",
+    )
+
+
+@pytest.mark.asyncio
+async def test_stream_failure_is_sanitized_and_marks_run_failed(monkeypatch):
+    db = FakeDatabase()
+    queue = __import__("asyncio").Queue()
+
+    monkeypatch.setattr(query_api, "_provider", None)
+
+    await query_api._run_stream(
+        "11111111-1111-4111-8111-111111111111",
+        "Summarize this document.",
+        {"context": "", "chunks_used": [], "sources": []},
+        queue,
+        db,
+        "tenant-a",
+    )
+
+    events = [await queue.get(), await queue.get(), await queue.get()]
+    assert events[-2] == {
+        "type": "error",
+        "message": "The query could not be completed. Please retry.",
+    }
+    assert events[-1] == {
+        "type": "done",
+        "run_id": "11111111-1111-4111-8111-111111111111",
+    }
+    assert db.executed
+    assert "client_id = $2" in db.executed[0][0]
+    assert db.executed[0][1] == (
+        "11111111-1111-4111-8111-111111111111",
+        "tenant-a",
+    )

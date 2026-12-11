@@ -42,7 +42,7 @@ _active_stream_owners: dict[str, str] = {}
 @router.post("/query")
 async def query(
     request: QueryRequest,
-    http_request: Request,
+    http_request: Request = None,
     current_user: ClientProfile = Depends(require_scope("query")),
 ):
     sanitized_query = validate_query(request.query)

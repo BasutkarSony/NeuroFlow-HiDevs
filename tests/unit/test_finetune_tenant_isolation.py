@@ -35,6 +35,7 @@ async def test_finetune_preview_is_scoped_to_authenticated_tenant(monkeypatch):
 
     sql, args = db.calls[0]
     assert "p.client_id = $1" in sql
+    assert "pr.client_id = p.client_id" in sql
     assert args == ("tenant-a",)
 
 

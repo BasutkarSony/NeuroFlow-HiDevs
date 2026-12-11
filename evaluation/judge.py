@@ -14,6 +14,7 @@ from evaluation.metrics.faithfulness import (
     evaluate_faithfulness,
 )
 from providers.router import RoutingCriteria
+from evaluation.model_adapter import EvaluationModelAdapter
 
 
 class EvaluationJudge:
@@ -44,67 +45,7 @@ class EvaluationJudge:
     ) -> dict[str, Any]:
         model = await self._evaluation_model()
 
-        class MetricJudge:
-            async def extract_claims(self, answer):
-                return await model.extract_claims(answer)
-
-            async def check_claims(self, claims, context):
-                return await asyncio.gather(
-                    *[
-                        model.check_claim(
-                            claim,
-                            context,
-                        )
-                        for claim in claims
-                    ]
-                )
-
-            async def generate_oracle_questions(
-                self,
-                answer,
-                count=4,
-            ):
-                return await model.generate_questions(
-                    answer,
-                    count=count,
-                )
-
-            async def embed(self, texts):
-                return await model.embed(texts)
-
-            async def check_chunk_usefulness(
-                self,
-                query,
-                chunks,
-                answer,
-            ):
-                return await asyncio.gather(
-                    *[
-                        model.check_chunk_usefulness(
-                            query,
-                            chunk,
-                            answer,
-                        )
-                        for chunk in chunks
-                    ]
-                )
-
-            async def check_sentence_attribution(
-                self,
-                sentences,
-                context,
-            ):
-                return await asyncio.gather(
-                    *[
-                        model.check_sentence_attribution(
-                            sentence,
-                            context,
-                        )
-                        for sentence in sentences
-                    ]
-                )
-
-        judge = MetricJudge()
+        judge = EvaluationModelAdapter(model)
 
         results = await asyncio.gather(
             evaluate_faithfulness(

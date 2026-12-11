@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -129,7 +130,7 @@ async def test_non_streaming_generation_failure_marks_run_failed(
 @pytest.mark.asyncio
 async def test_stream_failure_is_sanitized_and_marks_run_failed(monkeypatch):
     db = FakeDatabase()
-    queue = __import__("asyncio").Queue()
+    queue = asyncio.Queue()
 
     monkeypatch.setattr(query_api, "_provider", None)
 
@@ -142,7 +143,7 @@ async def test_stream_failure_is_sanitized_and_marks_run_failed(monkeypatch):
         "tenant-a",
     )
 
-    events = [await queue.get(), await queue.get(), await queue.get()]
+    events = [await queue.get() for _ in range(4)]
     assert events[-2] == {
         "type": "error",
         "message": "The query could not be completed. Please retry.",

@@ -116,3 +116,29 @@ def test_pipeline_schema_and_upgrade_migration_add_tenant_ownership():
     assert "client_id TEXT" in pipelines
     assert "ADD COLUMN IF NOT EXISTS client_id TEXT" in migration
     assert "ON pipelines (client_id, name)" in migration
+
+
+@pytest.mark.asyncio
+async def test_ingestion_rejects_pipeline_owned_by_another_tenant(monkeypatch):
+    from backend.api import ingest as ingest_api
+
+    db = FakeDB(row=False)
+    async def fetchval(sql, *args):
+        db.calls.append((sql, args))
+        return False
+
+    monkeypatch.setattr(
+        ingest_api,
+        "db_pool",
+        SimpleNamespace(get_pool=lambda: SimpleNamespace(fetchval=fetchval)),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await ingest_api._validate_pipeline_owner(
+            "11111111-1111-4111-8111-111111111111",
+            "tenant-b",
+        )
+
+    assert exc.value.status_code == 404
+    assert "client_id = $2" in db.calls[0][0]
+    assert db.calls[0][1][-1] == "tenant-b"

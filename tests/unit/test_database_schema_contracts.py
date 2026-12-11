@@ -22,6 +22,7 @@ def test_fresh_schema_supports_unassigned_runs_and_run_metadata():
     assert "pipeline_id UUID REFERENCES pipelines(id)" in runs
     assert "pipeline_version INTEGER" in runs
     assert "metadata JSONB" in runs
+    assert "client_id TEXT" in runs
 
 
 def test_fresh_schema_contains_evaluation_metadata():
@@ -36,3 +37,11 @@ def test_upgrade_migration_reconciles_existing_databases():
     assert "ALTER COLUMN pipeline_id DROP NOT NULL" in UPGRADE_SCHEMA
     assert "ADD COLUMN IF NOT EXISTS pipeline_version" in UPGRADE_SCHEMA
     assert "ADD COLUMN IF NOT EXISTS metadata" in UPGRADE_SCHEMA
+
+
+def test_pipeline_run_tenant_migration_adds_owner_and_index():
+    migration = (
+        ROOT / "infra" / "migrations" / "006_tenant_owned_pipeline_runs.sql"
+    ).read_text(encoding="utf-8")
+    assert "ADD COLUMN IF NOT EXISTS client_id TEXT" in migration
+    assert "ON pipeline_runs (client_id, created_at DESC)" in migration

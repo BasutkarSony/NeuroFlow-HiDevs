@@ -175,7 +175,7 @@ async def query(
 
         return {"run_id": run_id}
 
-    run_id = await _create_run(db, request)
+    run_id = await _create_run(db, request, current_user.client_id)
     generator = RAGGenerator(
         provider=provider,
         db=db,

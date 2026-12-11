@@ -62,6 +62,11 @@ async def test_pipeline_detail_hides_another_tenants_pipeline(monkeypatch):
 @pytest.mark.asyncio
 async def test_pipeline_query_configuration_is_tenant_scoped(monkeypatch):
     db = FakeDB(row=None)
+    async def allow_query(_query, _provider):
+        return False
+
+    monkeypatch.setattr(query_api, "_get_provider", lambda: object())
+    monkeypatch.setattr(query_api, "classify_prompt_injection", allow_query)
     monkeypatch.setattr(query_api, "db_pool", SimpleNamespace(get_pool=lambda: db))
 
     with pytest.raises(HTTPException) as exc:
@@ -73,11 +78,9 @@ async def test_pipeline_query_configuration_is_tenant_scoped(monkeypatch):
             current_user=TENANT_B,
         )
 
-    # The provider is checked before the database lookup.
-    assert exc.value.status_code in (404, 500)
-    if db.calls:
-        assert "client_id = $2" in db.calls[0][0]
-        assert db.calls[0][1][-1] == "tenant-b"
+    assert exc.value.status_code == 404
+    assert "client_id = $2" in db.calls[0][0]
+    assert db.calls[0][1][-1] == "tenant-b"
 
 
 @pytest.mark.asyncio

@@ -18,7 +18,7 @@ opentelemetry-api==1.45.3
 opentelemetry-sdk==1.45.3
 opentelemetry-exporter-otlp==1.45.3
 opentelemetry-exporter-prometheus==0.66b2
-opentelemetry-instrumentation-fastapi==0.66b2
+opentelemetry-instrumentation-fastapi==0.66b3
 tiktoken==0.14.0
 mlflow==3.18.0
 PyJWT[crypto]==2.15.1

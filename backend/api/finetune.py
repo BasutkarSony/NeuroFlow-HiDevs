@@ -174,7 +174,10 @@ async def list_finetune_jobs(current_user: ClientProfile = Depends(require_scope
 
 
 @router.get("/jobs/{job_id}")
-async def get_finetune_job(job_id: str, current_user: ClientProfile = Depends(require_scope("query"))):
+async def get_finetune_job(
+    job_id: str,
+    current_user: ClientProfile = Depends(require_scope("query")),
+):
     db = db_pool.get_pool()
 
     row = await db.fetchrow(

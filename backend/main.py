@@ -67,6 +67,31 @@ async def lifespan(app: FastAPI):
     ingestion_queue = None
     try:
         await ensure_schema(pool)
+        # This deployment currently authenticates one configured client.
+        # Adopt pre-ownership pipelines to that client exactly once; future
+        # pipeline creation always writes its owner explicitly.
+        await pool.execute(
+            "UPDATE pipelines SET client_id = $1 WHERE client_id IS NULL",
+            settings.auth_client_id,
+        )
+        await pool.execute(
+            """
+            UPDATE pipeline_runs pr
+            SET client_id = COALESCE(p.client_id, $1)
+            FROM pipelines p
+            WHERE pr.pipeline_id = p.id
+              AND pr.client_id IS NULL
+            """,
+            settings.auth_client_id,
+        )
+        await pool.execute(
+            "UPDATE pipeline_runs SET client_id = $1 WHERE client_id IS NULL",
+            settings.auth_client_id,
+        )
+        await pool.execute(
+            "UPDATE finetune_jobs SET client_id = $1 WHERE client_id IS NULL",
+            settings.auth_client_id,
+        )
         configure_provider(
             OpenAIProvider(
                 model="gpt-4o-mini",

@@ -56,6 +56,27 @@ def _sanitize_metadata(metadata: dict[str, Any]) -> dict[str, str]:
     }
 
 
+async def _validate_pipeline_owner(pipeline_id: str | None, client_id: str) -> None:
+    if pipeline_id is None:
+        return
+
+    exists = await db_pool.get_pool().fetchval(
+        """
+        SELECT EXISTS (
+            SELECT 1
+            FROM pipelines
+            WHERE id = $1::uuid
+              AND client_id = $2
+              AND status != 'archived'
+        )
+        """,
+        pipeline_id,
+        client_id,
+    )
+    if not exists:
+        raise HTTPException(status_code=404, detail="Pipeline not found")
+
+
 async def _submit_ingestion(
     request: Request,
     *,
@@ -194,6 +215,7 @@ async def ingest(
             pipeline_id = str(uuid.UUID(payload.pipeline_id))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="pipeline_id must be a UUID") from exc
+        await _validate_pipeline_owner(pipeline_id, current_user.client_id)
 
     return await _submit_ingestion(
         request,
@@ -259,6 +281,7 @@ async def ingest_file(
             parsed_pipeline_id = str(uuid.UUID(pipeline_id))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="pipeline_id must be a UUID") from exc
+        await _validate_pipeline_owner(parsed_pipeline_id, current_user.client_id)
 
     return await _submit_ingestion(
         request,

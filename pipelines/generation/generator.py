@@ -1,4 +1,4 @@
-import asyncio
+import logging
 import time
 from typing import Any, AsyncIterator
 
@@ -13,10 +13,12 @@ class RAGGenerator:
         db,
         redis=None,
         prompt_builder=None,
+        client_id: str | None = None,
     ):
         self.provider = provider
         self.db = db
         self.redis = redis
+        self.client_id = client_id
         self.prompt_builder = prompt_builder or PromptBuilder()
 
     async def generate(
@@ -71,9 +73,11 @@ class RAGGenerator:
             input_tokens,
             output_tokens,
             latency_ms,
+            self._chunk_ids(context_result.get("chunks_used", [])),
+            self.client_id,
         )
 
-        self._enqueue_evaluation(run_id)
+        await self._enqueue_evaluation(run_id)
 
         return {
             "run_id": run_id,
@@ -140,9 +144,11 @@ class RAGGenerator:
             ),
             self._count_tokens(generation),
             latency_ms,
+            self._chunk_ids(context_result.get("chunks_used", [])),
+            self.client_id,
         )
 
-        self._enqueue_evaluation(run_id)
+        await self._enqueue_evaluation(run_id)
 
         yield {
             "type": "done",
@@ -186,6 +192,8 @@ class RAGGenerator:
         input_tokens: int,
         output_tokens: int,
         latency_ms: int,
+        retrieved_chunk_ids: list[str],
+        client_id: str | None,
     ) -> None:
         await self.db.execute(
             """
@@ -195,8 +203,10 @@ class RAGGenerator:
                 output_tokens = $3,
                 model_used = $4,
                 latency_ms = $5,
+                retrieved_chunk_ids = $6::uuid[],
                 status = 'complete'
-            WHERE id = $6
+            WHERE id = $7
+              AND ($8::text IS NULL OR client_id = $8)
             """,
             generation,
             input_tokens,
@@ -207,19 +217,58 @@ class RAGGenerator:
                 "unknown",
             ),
             latency_ms,
+            retrieved_chunk_ids,
             run_id,
+            client_id,
         )
 
-    def _enqueue_evaluation(self, run_id: str) -> None:
-        if self.redis is None:
+    async def _enqueue_evaluation(self, run_id: str) -> None:
+        if not self.client_id:
+            return
+        try:
+            await self.db.execute(
+                """
+                INSERT INTO evaluation_jobs (run_id, client_id, status)
+                SELECT id, client_id, 'queued'
+                FROM pipeline_runs
+                WHERE id = $1::uuid AND client_id = $2 AND status = 'complete'
+                ON CONFLICT (run_id) DO NOTHING
+                """,
+                run_id,
+                self.client_id,
+            )
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Could not persist evaluation job for run %s", run_id
+            )
             return
 
-        asyncio.create_task(
-            self.redis.enqueue_job(
-                "evaluate_generation",
-                run_id,
+        if self.redis is not None:
+            try:
+                await self.redis.enqueue_job(
+                    "evaluate_generation",
+                    run_id,
+                    self.client_id,
+                    _job_id=f"evaluation:{run_id}",
+                )
+            except Exception:
+                # The durable row is recovered by the worker's periodic scan.
+                logging.getLogger(__name__).exception(
+                    "Could not enqueue evaluation job for run %s", run_id
+                )
+
+    @staticmethod
+    def _chunk_ids(chunks: list[Any]) -> list[str]:
+        identifiers = []
+        for chunk in chunks:
+            value = (
+                chunk.get("chunk_id")
+                if isinstance(chunk, dict)
+                else getattr(chunk, "chunk_id", None)
             )
-        )
+            if value:
+                identifiers.append(str(value))
+        return identifiers
 
     @staticmethod
     def _extract_delta(token: Any) -> str:

@@ -43,7 +43,8 @@ CREATE INDEX chunks_content_fts_idx
 -- Pipelines and runs
 CREATE TABLE pipelines (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    client_id TEXT,
     config JSONB NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     version INTEGER NOT NULL DEFAULT 1,
@@ -54,6 +55,7 @@ CREATE TABLE pipelines (
 CREATE TABLE pipeline_runs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pipeline_id UUID REFERENCES pipelines(id),
+    client_id TEXT,
     pipeline_version INTEGER,
     query TEXT NOT NULL,
     retrieved_chunk_ids UUID[],
@@ -103,7 +105,8 @@ CREATE TABLE finetune_jobs (
     mlflow_run_id TEXT,
     metrics JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    completed_at TIMESTAMPTZ
+    completed_at TIMESTAMPTZ,
+    client_id TEXT
 );
 CREATE INDEX IF NOT EXISTS chunks_metadata_gin_idx
     ON chunks USING gin (metadata);

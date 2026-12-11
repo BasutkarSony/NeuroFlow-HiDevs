@@ -1,6 +1,7 @@
 from db.pool import db_pool
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from security.auth import ClientProfile, require_scope
 
 router = APIRouter()
 
@@ -10,7 +11,11 @@ class RatingRequest(BaseModel):
 
 
 @router.patch("/runs/{run_id}/rating")
-async def rate_run(run_id: str, request: RatingRequest):
+async def rate_run(
+    run_id: str,
+    request: RatingRequest,
+    current_user: ClientProfile = Depends(require_scope("query")),
+):
     db = db_pool.get_pool()
 
     row = await db.fetchrow(
@@ -27,6 +32,12 @@ async def rate_run(run_id: str, request: RatingRequest):
                 ELSE COALESCE(metadata, '{}'::jsonb)
             END
         WHERE run_id = $2::uuid
+          AND EXISTS (
+              SELECT 1
+              FROM pipeline_runs pr
+              WHERE pr.id = evaluations.run_id
+                AND pr.client_id = $3
+          )
         RETURNING
             run_id,
             user_rating,
@@ -35,6 +46,7 @@ async def rate_run(run_id: str, request: RatingRequest):
         """,
         request.rating,
         run_id,
+        current_user.client_id,
     )
 
     if row is None:

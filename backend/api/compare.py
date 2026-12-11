@@ -2,10 +2,11 @@ import asyncio
 import time
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from db.pool import db_pool
+from security.auth import ClientProfile, require_scope
 
 
 router = APIRouter(prefix="/pipelines")
@@ -29,6 +30,7 @@ class CompareRequest(BaseModel):
 async def _run_pipeline(
     pipeline_id: str,
     query: str,
+    client_id: str,
 ) -> dict[str, Any]:
     db = db_pool.get_pool()
 
@@ -40,26 +42,30 @@ async def _run_pipeline(
         FROM pipelines
         WHERE id = $1::uuid
           AND status != 'archived'
+          AND client_id = $2
         """,
         pipeline_id,
+        client_id,
     )
 
     if pipeline is None:
-        raise ValueError(f"Pipeline {pipeline_id} not found")
+        raise HTTPException(status_code=404, detail="Pipeline not found")
 
     # Record the run immediately so every comparison has a run_id.
     run = await db.fetchrow(
         """
         INSERT INTO pipeline_runs (
             pipeline_id,
+            client_id,
             pipeline_version,
             query,
             status
         )
-        VALUES ($1::uuid, $2, $3, 'running')
+        VALUES ($1::uuid, $2, $3, $4, 'running')
         RETURNING id
         """,
         pipeline_id,
+        client_id,
         pipeline["version"],
         query,
     )
@@ -79,21 +85,26 @@ async def _run_pipeline(
             latency_ms = $2,
             status = 'complete'
         WHERE id = $3::uuid
+          AND client_id = $4
         """,
         generation,
         total_latency,
         run_id,
+        client_id,
     )
 
     evaluation = await db.fetchrow(
         """
-        SELECT overall_score
-        FROM evaluations
-        WHERE run_id = $1::uuid
-        ORDER BY evaluated_at DESC
+        SELECT e.overall_score
+        FROM evaluations e
+        JOIN pipeline_runs pr ON pr.id = e.run_id
+        WHERE e.run_id = $1::uuid
+          AND pr.client_id = $2
+        ORDER BY e.evaluated_at DESC
         LIMIT 1
         """,
         run_id,
+        client_id,
     )
 
     return {
@@ -107,15 +118,20 @@ async def _run_pipeline(
 
 
 @router.post("/compare")
-async def compare_pipelines(request: CompareRequest):
+async def compare_pipelines(
+    request: CompareRequest,
+    current_user: ClientProfile = Depends(require_scope("query")),
+):
     pipeline_a, pipeline_b = await asyncio.gather(
         _run_pipeline(
             request.pipeline_a_id,
             request.query,
+            current_user.client_id,
         ),
         _run_pipeline(
             request.pipeline_b_id,
             request.query,
+            current_user.client_id,
         ),
     )
 

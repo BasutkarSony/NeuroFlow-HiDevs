@@ -4,7 +4,7 @@ import time
 from typing import Any
 
 from db.pool import db_pool
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from monitoring.metrics import queue_depth, retrieval_latency
 from pydantic import BaseModel, Field
 from security.auth import ClientProfile, require_scope
@@ -36,11 +36,13 @@ class QueryRequest(BaseModel):
 
 
 _active_streams: dict[str, asyncio.Queue] = {}
+_active_stream_owners: dict[str, str] = {}
 
 
 @router.post("/query")
 async def query(
     request: QueryRequest,
+    http_request: Request = None,
     current_user: ClientProfile = Depends(require_scope("query")),
 ):
     sanitized_query = validate_query(request.query)
@@ -73,9 +75,10 @@ async def query(
             """
             SELECT config
             FROM pipelines
-            WHERE id = $1::uuid
+            WHERE id = $1::uuid AND client_id = $2
         """,
             request.pipeline_id,
+            current_user.client_id,
         )
 
         if pipeline_row is None:
@@ -154,10 +157,11 @@ async def query(
     retrieval_latency.labels(strategy="hybrid").observe(time.perf_counter() - retrieval_start)
 
     if request.stream:
-        run_id = await _create_run(db, request)
+        run_id = await _create_run(db, request, current_user.client_id)
 
         queue: asyncio.Queue = asyncio.Queue()
         _active_streams[run_id] = queue
+        _active_stream_owners[run_id] = current_user.client_id
         queue_depth.set(len(_active_streams))
 
         asyncio.create_task(
@@ -167,22 +171,68 @@ async def query(
                 context_result,
                 queue,
                 db,
+                current_user.client_id,
+                getattr(
+                    getattr(getattr(http_request, "app", None), "state", None),
+                    "ingestion_queue",
+                    None,
+                ),
             )
         )
 
         return {"run_id": run_id}
 
-    raise HTTPException(
-        status_code=501,
-        detail="Non-streaming generation requires a configured LLM provider.",
+    run_id = await _create_run(db, request, current_user.client_id)
+    generator = RAGGenerator(
+        provider=provider,
+        db=db,
     )
+    generator.redis = getattr(
+        getattr(getattr(http_request, "app", None), "state", None),
+        "ingestion_queue",
+        None,
+    )
+    generator.client_id = current_user.client_id
+
+    try:
+        result = await generator.generate(
+            query=request.query,
+            context_result=context_result,
+            run_id=run_id,
+        )
+    except Exception as exc:
+        await db.execute(
+            """
+            UPDATE pipeline_runs
+            SET status = 'failed'
+            WHERE id = $1::uuid AND client_id = $2
+            """,
+            run_id,
+            current_user.client_id,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "error": "generation_failed",
+                "message": "The query could not be completed. Please retry.",
+            },
+        ) from exc
+
+    return {
+        **result,
+        "sources": context_result.get("sources", []),
+        "retrieved_chunk_count": len(context_result.get("chunks_used", [])),
+    }
 
 
 @router.get("/query/{run_id}/stream")
-async def query_stream(run_id: str):
+async def query_stream(
+    run_id: str,
+    current_user: ClientProfile = Depends(require_scope("query")),
+):
     queue = _active_streams.get(run_id)
 
-    if queue is None:
+    if queue is None or _active_stream_owners.get(run_id) != current_user.client_id:
         raise HTTPException(
             status_code=404,
             detail="Stream not found.",
@@ -202,6 +252,7 @@ async def query_stream(run_id: str):
                     break
         finally:
             _active_streams.pop(run_id, None)
+            _active_stream_owners.pop(run_id, None)
             queue_depth.set(len(_active_streams))
 
     return EventSourceResponse(
@@ -213,22 +264,26 @@ async def query_stream(run_id: str):
 async def _create_run(
     db,
     request: QueryRequest,
+    client_id: str,
 ) -> str:
     row = await db.fetchrow(
         """
         INSERT INTO pipeline_runs (
             pipeline_id,
+            client_id,
             query,
             status
         )
         VALUES (
             $1::uuid,
             $2,
+            $3,
             'running'
         )
         RETURNING id
         """,
         request.pipeline_id,
+        client_id,
         request.query,
     )
 
@@ -241,6 +296,8 @@ async def _run_stream(
     context_result: dict[str, Any],
     queue: asyncio.Queue,
     db,
+    client_id: str,
+    redis=None,
 ) -> None:
     try:
         sources = context_result.get("sources", [])
@@ -270,6 +327,8 @@ async def _run_stream(
             provider=provider,
             db=db,
         )
+        generator.redis = redis
+        generator.client_id = client_id
 
         async for event in generator.stream(
             query=query,
@@ -278,13 +337,23 @@ async def _run_stream(
         ):
             await queue.put(event)
 
-    except Exception as exc:
+    except Exception:
+        await db.execute(
+            """
+            UPDATE pipeline_runs
+            SET status = 'failed'
+            WHERE id = $1::uuid AND client_id = $2
+            """,
+            run_id,
+            client_id,
+        )
         await queue.put(
             {
                 "type": "error",
-                "message": str(exc),
+                "message": "The query could not be completed. Please retry.",
             }
         )
+        await queue.put({"type": "done", "run_id": run_id})
 
 
 _provider = None

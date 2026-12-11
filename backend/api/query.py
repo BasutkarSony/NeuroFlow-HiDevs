@@ -4,7 +4,7 @@ import time
 from typing import Any
 
 from db.pool import db_pool
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from monitoring.metrics import queue_depth, retrieval_latency
 from pydantic import BaseModel, Field
 from security.auth import ClientProfile, require_scope
@@ -42,6 +42,7 @@ _active_stream_owners: dict[str, str] = {}
 @router.post("/query")
 async def query(
     request: QueryRequest,
+    http_request: Request,
     current_user: ClientProfile = Depends(require_scope("query")),
 ):
     sanitized_query = validate_query(request.query)
@@ -170,6 +171,7 @@ async def query(
                 context_result,
                 queue,
                 db,
+                http_request.app.state.ingestion_queue,
                 current_user.client_id,
             )
         )
@@ -180,6 +182,8 @@ async def query(
     generator = RAGGenerator(
         provider=provider,
         db=db,
+        redis=http_request.app.state.ingestion_queue,
+        client_id=current_user.client_id,
     )
 
     try:
@@ -284,6 +288,7 @@ async def _run_stream(
     context_result: dict[str, Any],
     queue: asyncio.Queue,
     db,
+    redis,
     client_id: str,
 ) -> None:
     try:
@@ -313,6 +318,8 @@ async def _run_stream(
         generator = RAGGenerator(
             provider=provider,
             db=db,
+            redis=redis,
+            client_id=client_id,
         )
 
         async for event in generator.stream(

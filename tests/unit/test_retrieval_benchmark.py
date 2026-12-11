@@ -7,16 +7,21 @@ import pytest
 from tests.benchmarks.retrieval_benchmark import (
     benchmark,
     load_dataset,
+    main,
     percentile,
     validate_dataset,
 )
 
 
-def test_validate_dataset_accepts_manually_labelled_examples():
+CHUNK_ONE = "8c4c0e8a-88d0-4a11-8b18-5f36f4f2a001"
+CHUNK_TWO = "8c4c0e8a-88d0-4a11-8b18-5f36f4f2a002"
+
+
+def test_validate_dataset_accepts_reviewed_uuid_labels():
     dataset = [
         {
             "query": "What is retrieval augmented generation?",
-            "relevant_chunk_ids": ["chunk-1", "chunk-2"],
+            "relevant_chunk_ids": [CHUNK_ONE, CHUNK_TWO],
         }
     ]
 
@@ -28,9 +33,11 @@ def test_validate_dataset_accepts_manually_labelled_examples():
     [
         [],
         {},
-        [{"query": "", "relevant_chunk_ids": ["chunk-1"]}],
+        [{"query": "", "relevant_chunk_ids": [CHUNK_ONE]}],
         [{"query": "What is RAG?", "relevant_chunk_ids": []}],
         [{"query": "What is RAG?", "relevant_chunk_ids": [" "]}],
+        [{"query": "What is RAG?", "relevant_chunk_ids": ["not-a-uuid"]}],
+        [{"query": "What is RAG?", "relevant_chunk_ids": [CHUNK_ONE, CHUNK_ONE]}],
         [None],
     ],
 )
@@ -41,7 +48,7 @@ def test_validate_dataset_rejects_invalid_examples(dataset):
 
 def test_load_dataset_reads_and_validates_json(tmp_path):
     path = tmp_path / "retrieval_test_set.json"
-    expected = [{"query": "What is RAG?", "relevant_chunk_ids": ["chunk-1"]}]
+    expected = [{"query": "What is RAG?", "relevant_chunk_ids": [CHUNK_ONE]}]
     path.write_text(json.dumps(expected), encoding="utf-8")
 
     assert load_dataset(str(path)) == expected
@@ -85,16 +92,16 @@ def test_benchmark_reports_hit_rate_mrr_and_latency():
             assert k == 2
             if query == "first":
                 chunks = [
-                    SimpleNamespace(chunk_id="irrelevant"),
-                    SimpleNamespace(chunk_id="relevant"),
+                    SimpleNamespace(chunk_id="8c4c0e8a-88d0-4a11-8b18-5f36f4f2a003"),
+                    SimpleNamespace(chunk_id=CHUNK_ONE),
                 ]
             else:
-                chunks = [SimpleNamespace(chunk_id="other")]
+                chunks = [SimpleNamespace(chunk_id=CHUNK_TWO)]
             return {"chunks_used": chunks}
 
     dataset = [
-        {"query": "first", "relevant_chunk_ids": ["relevant"]},
-        {"query": "second", "relevant_chunk_ids": ["missing"]},
+        {"query": "first", "relevant_chunk_ids": [CHUNK_ONE]},
+        {"query": "second", "relevant_chunk_ids": ["8c4c0e8a-88d0-4a11-8b18-5f36f4f2a004"]},
     ]
 
     result = asyncio.run(benchmark(Pipeline(), dataset, k=2))
@@ -106,6 +113,38 @@ def test_benchmark_reports_hit_rate_mrr_and_latency():
     assert result["p95_latency_ms"] >= 0
 
 
+def test_benchmark_rejects_invalid_pipeline_result():
+    class Pipeline:
+        async def retrieve(self, query, k):
+            return {"unexpected": []}
+
+    dataset = [{"query": "q", "relevant_chunk_ids": [CHUNK_ONE]}]
+    with pytest.raises(ValueError, match="chunks_used list"):
+        asyncio.run(benchmark(Pipeline(), dataset))
+
+
 def test_benchmark_rejects_zero_k():
     with pytest.raises(ValueError, match="k must be greater"):
-        asyncio.run(benchmark(None, [{"query": "q", "relevant_chunk_ids": ["id"]}], k=0))
+        asyncio.run(
+            benchmark(
+                None,
+                [{"query": "q", "relevant_chunk_ids": [CHUNK_ONE]}],
+                k=0,
+            )
+        )
+
+
+def test_cli_validates_dataset_without_claiming_scores(tmp_path, capsys):
+    path = tmp_path / "retrieval_test_set.json"
+    dataset = [{"query": "What is RAG?", "relevant_chunk_ids": [CHUNK_ONE]}]
+    path.write_text(json.dumps(dataset), encoding="utf-8")
+
+    assert main(["--validate-only", "--dataset", str(path)]) == 0
+    assert "Validated 1 reviewed retrieval examples" in capsys.readouterr().out
+
+
+def test_cli_fails_closed_when_dataset_is_missing(tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        main(["--validate-only", "--dataset", str(tmp_path / "missing.json")])
+
+    assert exc.value.code == 1

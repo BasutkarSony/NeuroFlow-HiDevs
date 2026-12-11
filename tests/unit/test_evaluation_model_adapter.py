@@ -40,7 +40,7 @@ async def test_adapter_normalizes_claim_verdict():
 
 @pytest.mark.asyncio
 async def test_adapter_accepts_fenced_question_json_and_caps_count():
-    provider = FakeProvider(['\`\`\`json\n{"questions":["Q1","Q2","Q3"]}\n\`\`\`'])
+    provider = FakeProvider([chr(96) * 3 + 'json\n{"questions":["Q1","Q2","Q3"]}\n' + chr(96) * 3])
     adapter = EvaluationModelAdapter(provider)
 
     assert await adapter.generate_questions("An answer", count=2) == ["Q1", "Q2"]

@@ -124,6 +124,7 @@ async def compare_pipelines(
         _run_pipeline(
             request.pipeline_b_id,
             request.query,
+            current_user.client_id,
         ),
     )
 

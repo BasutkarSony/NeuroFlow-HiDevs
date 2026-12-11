@@ -34,6 +34,18 @@ Use `evaluation/retrieval_annotation_template.csv` to record the query, expected
 
 The controlled corpus and ingestion/annotation procedure are documented in [`evaluation/corpus/README.md`](corpus/README.md).
 
+## Build the JSON dataset from reviewed annotations
+
+The annotation template is the source of truth for human review. After every row has been reviewed and populated with actual chunk UUIDs, convert it into the benchmark JSON format with:
+
+```bash
+python -m evaluation.build_retrieval_dataset \
+  --input evaluation/retrieval_annotation_template.csv \
+  --output evaluation/retrieval_test_set.json
+```
+
+The builder rejects missing labels, duplicate query IDs, malformed or repeated chunk UUIDs, and missing required columns. It never invents chunk IDs. It creates the JSON file only after the complete CSV passes validation.
+
 ## Validate a reviewed dataset
 
 After annotation, export the reviewed labels to `evaluation/retrieval_test_set.json`:

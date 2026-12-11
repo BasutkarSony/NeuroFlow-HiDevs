@@ -62,6 +62,7 @@ async def test_pipeline_detail_hides_another_tenants_pipeline(monkeypatch):
 @pytest.mark.asyncio
 async def test_pipeline_query_configuration_is_tenant_scoped(monkeypatch):
     db = FakeDB(row=None)
+
     async def allow_query(_query, _provider):
         return False
 
@@ -69,7 +70,7 @@ async def test_pipeline_query_configuration_is_tenant_scoped(monkeypatch):
     monkeypatch.setattr(query_api, "classify_prompt_injection", allow_query)
     monkeypatch.setattr(query_api, "db_pool", SimpleNamespace(get_pool=lambda: db))
 
-    with pytest.raises(HTTPException):
+    with pytest.raises(HTTPException) as exc:
         await query_api.query(
             query_api.QueryRequest(
                 query="Summarize this document.",
@@ -123,6 +124,7 @@ async def test_ingestion_rejects_pipeline_owned_by_another_tenant(monkeypatch):
     from backend.api import ingest as ingest_api
 
     db = FakeDB(row=False)
+
     async def fetchval(sql, *args):
         db.calls.append((sql, args))
         return False

@@ -79,6 +79,7 @@ def _format_pair(row: dict[str, Any]) -> dict[str, Any]:
 async def extract_training_pairs(
     db,
     job_id: str,
+    client_id: str,
     output_dir: str = "training_data",
 ) -> list[TrainingPair]:
     rows = await db.fetch(
@@ -91,15 +92,16 @@ async def extract_training_pairs(
             tp.assistant_message,
             tp.quality_score
         FROM training_pairs tp
-        JOIN pipeline_runs pr
-            ON pr.id = tp.run_id
-        LEFT JOIN evaluations e
-            ON e.run_id = pr.id
-        WHERE tp.quality_score >= 0.82
+        JOIN pipeline_runs pr ON pr.id = tp.run_id
+        JOIN pipelines p ON p.id = pr.pipeline_id
+        LEFT JOIN evaluations e ON e.run_id = pr.id
+        WHERE p.client_id = $1
+          AND tp.quality_score >= 0.82
           AND tp.included_in_job IS NULL
           AND (e.user_rating >= 4 OR e.user_rating IS NULL)
         ORDER BY tp.created_at ASC
-        """
+        """,
+        client_id,
     )
 
     valid = [
@@ -140,9 +142,15 @@ async def extract_training_pairs(
             UPDATE training_pairs
             SET included_in_job = $1::uuid
             WHERE id = ANY($2::uuid[])
+              AND EXISTS (
+                  SELECT 1 FROM pipeline_runs pr
+                  JOIN pipelines p ON p.id = pr.pipeline_id
+                  WHERE pr.id = training_pairs.run_id AND p.client_id = $3
+              )
             """,
             job_id,
             [row["id"] for row in valid],
+            client_id,
         )
 
     return pairs

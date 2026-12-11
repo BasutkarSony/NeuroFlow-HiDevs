@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from typing import Any
@@ -78,7 +79,7 @@ class EvaluationModelAdapter:
         chunks: list[str],
         answer: str,
     ) -> list[str]:
-        return await __import__("asyncio").gather(
+        return await asyncio.gather(
             *[
                 self._check_chunk(query, chunk, answer)
                 for chunk in chunks
@@ -100,7 +101,7 @@ class EvaluationModelAdapter:
         sentences: list[str],
         context: str,
     ) -> list[str]:
-        return await __import__("asyncio").gather(
+        return await asyncio.gather(
             *[
                 self._check_sentence(sentence, context)
                 for sentence in sentences

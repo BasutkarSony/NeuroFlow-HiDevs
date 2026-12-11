@@ -1,15 +1,18 @@
+import argparse
 import json
 import math
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
 
 def validate_dataset(dataset: Any) -> list[dict[str, Any]]:
-    """Validate manually labelled retrieval examples before running a benchmark."""
+    """Validate manually labelled examples against the UUID chunk-ID schema."""
     if not isinstance(dataset, list) or not dataset:
         raise ValueError("The retrieval evaluation dataset must be a non-empty list.")
 
+    validated = []
     for index, item in enumerate(dataset):
         if not isinstance(item, dict):
             raise ValueError(f"Dataset item {index} must be an object.")
@@ -19,20 +22,34 @@ def validate_dataset(dataset: Any) -> list[dict[str, Any]]:
             raise ValueError(f"Dataset item {index} must contain a non-empty query.")
 
         relevant_ids = item.get("relevant_chunk_ids")
-        if (
-            not isinstance(relevant_ids, list)
-            or not relevant_ids
-            or any(
-                not isinstance(chunk_id, (str, int))
-                or not str(chunk_id).strip()
-                for chunk_id in relevant_ids
-            )
-        ):
+        if not isinstance(relevant_ids, list) or not relevant_ids:
             raise ValueError(
                 f"Dataset item {index} must contain non-empty relevant_chunk_ids."
             )
 
-    return dataset
+        normalized_ids = []
+        for chunk_id in relevant_ids:
+            if not isinstance(chunk_id, str) or not chunk_id.strip():
+                raise ValueError(
+                    f"Dataset item {index} relevant_chunk_ids must contain UUID strings."
+                )
+            try:
+                normalized_ids.append(str(uuid.UUID(chunk_id)))
+            except ValueError as exc:
+                raise ValueError(
+                    f"Dataset item {index} contains an invalid chunk UUID: {chunk_id!r}."
+                ) from exc
+
+        if len(set(normalized_ids)) != len(normalized_ids):
+            raise ValueError(
+                f"Dataset item {index} contains duplicate relevant chunk UUIDs."
+            )
+
+        validated_item = dict(item)
+        validated_item["relevant_chunk_ids"] = normalized_ids
+        validated.append(validated_item)
+
+    return validated
 
 
 async def benchmark(
@@ -53,11 +70,18 @@ async def benchmark(
         result = await pipeline.retrieve(item["query"], k=k)
         latencies.append((time.perf_counter() - started) * 1000)
 
-        relevant = {str(value) for value in item["relevant_chunk_ids"]}
+        if not isinstance(result, dict) or not isinstance(result.get("chunks_used"), list):
+            raise ValueError("Retrieval pipeline must return a chunks_used list.")
+
+        chunks = result["chunks_used"]
+        if any(not hasattr(chunk, "chunk_id") for chunk in chunks):
+            raise ValueError("Every retrieved chunk must expose a chunk_id.")
+
+        relevant = set(item["relevant_chunk_ids"])
         rank = next(
             (
                 index
-                for index, chunk in enumerate(result["chunks_used"], start=1)
+                for index, chunk in enumerate(chunks, start=1)
                 if str(chunk.chunk_id) in relevant
             ),
             None,
@@ -111,13 +135,41 @@ def load_dataset(
     return validate_dataset(dataset)
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Validate manually labelled NeuroFlow retrieval benchmark data."
+    )
+    parser.add_argument(
+        "--dataset",
+        default="evaluation/retrieval_test_set.json",
+        help="Path to the reviewed retrieval ground-truth JSON dataset.",
+    )
+    parser.add_argument(
+        "--validate-only",
+        action="store_true",
+        help="Validate the dataset without running retrieval or claiming quality scores.",
+    )
+    args = parser.parse_args(argv)
+
+    if not args.validate_only:
+        parser.error(
+            "Only offline dataset validation is available from this command. "
+            "Run benchmark() with a configured RetrievalPipeline in a controlled "
+            "environment to measure retrieval quality."
+        )
+
     try:
-        dataset = load_dataset()
+        dataset = load_dataset(args.dataset)
     except (OSError, ValueError) as exc:
-        raise SystemExit(f"Retrieval benchmark is not ready: {exc}") from exc
+        parser.exit(1, f"Retrieval benchmark validation failed: {exc}\n")
 
     print(
-        f"Validated {len(dataset)} labelled retrieval examples. "
-        "Load the configured retrieval pipeline and call benchmark()."
+        f"Validated {len(dataset)} reviewed retrieval examples "
+        f"with {sum(len(item['relevant_chunk_ids']) for item in dataset)} "
+        "relevant chunk labels."
     )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

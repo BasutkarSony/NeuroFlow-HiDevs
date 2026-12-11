@@ -56,14 +56,16 @@ async def _run_pipeline(
         """
         INSERT INTO pipeline_runs (
             pipeline_id,
+            client_id,
             pipeline_version,
             query,
             status
         )
-        VALUES ($1::uuid, $2, $3, 'running')
+        VALUES ($1::uuid, $2, $3, $4, 'running')
         RETURNING id
         """,
         pipeline_id,
+        client_id,
         pipeline["version"],
         query,
     )

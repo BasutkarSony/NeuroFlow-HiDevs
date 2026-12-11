@@ -104,7 +104,8 @@ CREATE TABLE finetune_jobs (
     mlflow_run_id TEXT,
     metrics JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    completed_at TIMESTAMPTZ
+    completed_at TIMESTAMPTZ,
+    client_id TEXT
 );
 CREATE INDEX IF NOT EXISTS chunks_metadata_gin_idx
     ON chunks USING gin (metadata);

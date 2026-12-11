@@ -76,3 +76,24 @@ async def test_training_pair_insert_uses_schema_columns_and_same_tenant_run():
         "Retrieval finds relevant information.",
         0.91,
     )
+
+
+
+@pytest.mark.asyncio
+async def test_judge_uses_async_model_router_evaluation_route():
+    class FakeRouter:
+        def __init__(self):
+            self.criteria = None
+            self.provider = object()
+
+        async def route(self, criteria):
+            self.criteria = criteria
+            return self.provider, "judge-model"
+
+    router = FakeRouter()
+    judge = EvaluationJudge(db=RecordingDB(), model_router=router)
+
+    provider = await judge._evaluation_model()
+
+    assert provider is router.provider
+    assert router.criteria.task_type == "evaluation"

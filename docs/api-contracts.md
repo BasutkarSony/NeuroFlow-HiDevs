@@ -128,7 +128,7 @@ For file ingestion, `source_type`, `filename`, `pipeline_id`, and `metadata` are
 
 A repeated content hash within the same client is treated as an idempotent submission. The response includes the existing ingestion ID and its current status (for example, `queued`, `processing`, `complete`, or `failed`), with `duplicate: true`. Content hashes are scoped to each client, so another client may independently ingest identical content. If the existing record cannot be retrieved after a duplicate conflict, `ingestion_id` is null and the status is `duplicate`. The status resource is tenant-scoped to the authenticated client.
 
-For file uploads, the deduplication hash is calculated from the uploaded file bytes. For URL submissions, it is calculated from the validated URL string stored for the worker. Submitting the same URL again therefore returns the existing ingestion instead of fetching the page again. If the page changes, this endpoint does not refresh the stored content; a future explicit refresh operation is needed for that behavior.
+For file uploads, the deduplication hash is calculated from the content bytes passed to persistence after validation and any source-specific preprocessing. CSV uploads are secret-redacted before hashing; other supported file types are hashed after content validation. For URL submissions, the hash is calculated from the validated URL string stored for the worker. Submitting the same URL again therefore returns the existing ingestion instead of fetching the page again. If the page changes, this endpoint does not refresh the stored content; a future explicit refresh operation is needed for that behavior.
 
 ## Errors
 

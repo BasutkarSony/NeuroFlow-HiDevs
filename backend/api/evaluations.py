@@ -32,8 +32,7 @@ async def get_evaluation(
                e.judge_model, e.user_rating, e.evaluated_at
         FROM evaluations e
         JOIN pipeline_runs pr ON pr.id = e.run_id
-        JOIN pipelines p ON p.id = pr.pipeline_id
-        WHERE e.run_id = $1::uuid AND p.client_id = $2
+        WHERE e.run_id = $1::uuid AND pr.client_id = $2
         ORDER BY e.evaluated_at DESC
         LIMIT 1
         """,

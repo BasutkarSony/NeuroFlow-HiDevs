@@ -1,3 +1,4 @@
+import json
 import re
 from typing import Any
 
@@ -76,11 +77,30 @@ class ContextAssembler:
         }
 
     @staticmethod
+    def _metadata(
+        chunk: RetrievalResult,
+    ) -> dict[str, Any]:
+        metadata = chunk.metadata
+
+        if isinstance(metadata, dict):
+            return metadata
+
+        if isinstance(metadata, str):
+            try:
+                decoded = json.loads(metadata)
+            except json.JSONDecodeError:
+                return {}
+            return decoded if isinstance(decoded, dict) else {}
+
+        return {}
+
+    @classmethod
     def _source_name(
+        cls,
         chunk: RetrievalResult,
         index: int,
     ) -> str:
-        metadata = chunk.metadata or {}
+        metadata = cls._metadata(chunk)
 
         return str(
             metadata.get(
@@ -92,11 +112,12 @@ class ContextAssembler:
             )
         )
 
-    @staticmethod
+    @classmethod
     def _page_number(
+        cls,
         chunk: RetrievalResult,
     ) -> str:
-        metadata = chunk.metadata or {}
+        metadata = cls._metadata(chunk)
 
         return str(
             metadata.get(

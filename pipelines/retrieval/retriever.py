@@ -136,25 +136,37 @@ class HybridRetriever:
     ) -> list[RetrievalResult]:
         rows = await self.db.fetch(
             """
+            WITH query_terms AS (
+                SELECT
+                    plainto_tsquery('english', $1) AS strict_query,
+                    to_tsquery(
+                        'english',
+                        array_to_string(
+                            tsvector_to_array(to_tsvector('english', $1)),
+                            ' | '
+                        )
+                    ) AS broad_query
+            )
             SELECT
                 c.id,
                 c.content,
                 c.metadata,
                 ts_rank_cd(
-                    to_tsvector('english', c.content),
-                    plainto_tsquery('english', $1)
+                    document_vector.search_vector,
+                    query_terms.strict_query || query_terms.broad_query
                 ) AS rank
             FROM chunks AS c
             JOIN documents AS d ON d.id = c.document_id
+            CROSS JOIN query_terms
+            CROSS JOIN LATERAL (
+                SELECT to_tsvector('english', c.content) AS search_vector
+            ) AS document_vector
             WHERE d.metadata->>'client_id' = $2
-              AND to_tsvector(
-                  'english',
-                  c.content
-              ) @@ plainto_tsquery(
-                  'english',
-                  $1
-              )
-            ORDER BY rank DESC
+              AND document_vector.search_vector
+                  @@ (query_terms.strict_query || query_terms.broad_query)
+            ORDER BY
+                (document_vector.search_vector @@ query_terms.strict_query) DESC,
+                rank DESC
             LIMIT $3
             """,
             query,

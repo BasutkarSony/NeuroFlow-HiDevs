@@ -2,9 +2,9 @@
 
 ## Final Status
 
-Status: Not measurable.
+Status: Ground-truth candidates collected; human review pending; metrics not measurable.
 
-The repository does not contain a reviewed retrieval ground-truth dataset with real `relevant_chunk_ids`, so final retrieval quality cannot be calculated without inventing evidence. The values in `evaluation/quality_final.json` therefore remain null.
+The controlled corpus was ingested in the local NeuroFlow environment on 2026-12-13. Seven real database chunk UUIDs were exported, one for each CSV fixture, and added to the annotation template as evidence-backed candidate labels. These labels are not yet human-approved: reviewer fields remain blank and each row records that sign-off is pending. The benchmark JSON has deliberately not been generated, and no retrieval or generation scores are claimed. The values in `evaluation/quality_final.json` therefore remain null.
 
 ## Target Metrics
 
@@ -30,13 +30,13 @@ The repository does not contain a reviewed retrieval ground-truth dataset with r
 
 The database defines `chunks.id` as a UUID. Every `relevant_chunk_ids` entry must therefore be an actual chunk UUID collected from the database after corpus ingestion and approved by a human reviewer. Document UUIDs, invented values, and guessed labels are not valid substitutes.
 
-Use `evaluation/retrieval_annotation_template.csv` to record the query, expected source, supporting fact, actual relevant chunk UUIDs, reviewer, and notes. The template's blank ID fields are intentional until ingestion and annotation have taken place.
+Use `evaluation/retrieval_annotation_template.csv` to record the query, expected source, supporting fact, actual relevant chunk UUIDs, reviewer, and notes. The template contains actual chunk UUID candidates collected after ingestion. They remain provisional until a reviewer signs off.
 
 The controlled corpus and ingestion/annotation procedure are documented in [`evaluation/corpus/README.md`](corpus/README.md).
 
 ## Build the JSON dataset from reviewed annotations
 
-The annotation template is the source of truth for human review. After every row has been reviewed and populated with actual chunk UUIDs, convert it into the benchmark JSON format with:
+The annotation template is the source of truth for human review. Candidate chunk UUIDs are now populated from the completed ingestion export. A reviewer must inspect each stored chunk, confirm or correct each mapping, and fill the reviewer/notes fields before converting the CSV into benchmark JSON with:
 
 ```bash
 python -m evaluation.build_retrieval_dataset \
@@ -73,15 +73,33 @@ The asynchronous `benchmark(pipeline, dataset, k=10)` function in `tests/benchma
 
 The repository currently has no live API URL or credentials wired into a standalone benchmark command. The CI workflow therefore validates the benchmark logic with unit tests; it does not claim live retrieval metrics.
 
+## Sparse-only benchmark runner
+
+A live sparse-only runner is available at `evaluation/run_sparse_retrieval_benchmark.py`. It connects to the configured PostgreSQL database, verifies that every ground-truth chunk UUID exists and belongs to the selected tenant, disables embeddings and query expansion, sets dense/metadata fusion weights to zero, and uses a pass-through reranker so no cross-encoder model is downloaded or initialized.
+
+After the human reviewer signs off the annotation CSV and the JSON dataset has been generated, rebuild the API image so the evaluation tooling is included, then run from the repository root:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml build api
+docker compose --env-file .env -f infra/docker-compose.yml up -d api
+docker compose --env-file .env -f infra/docker-compose.yml exec -T api \
+  python -m evaluation.run_sparse_retrieval_benchmark \
+  --dataset evaluation/retrieval_test_set.json \
+  --source-commit "$(git rev-parse HEAD)" \
+  --output - > evaluation/retrieval_results_sparse_v1.json
+```
+
+The command writes measured JSON to the host-side output file. It does not call the generation API or alter database records. The output records the run ID, source commit, sparse-only configuration, per-query ranks, Hit Rate@K, MRR@K, and P95 retrieval latency.
+
 ## Required next benchmark
 
-1. Ingest each CSV in the controlled corpus into a running NeuroFlow environment.
-2. Wait for each ingestion to complete and confirm non-zero chunk counts.
-3. Collect actual `chunks.id` UUIDs from the same database.
-4. Have a reviewer verify every query-to-chunk relevance label.
-5. Version the approved JSON dataset.
-6. Run sparse-only and, when embeddings are available, dense/hybrid retrieval benchmarks.
-7. Run generation evaluation and latency measurement under a documented environment.
+1. **Completed:** Ingest all seven CSV fixtures into the controlled local environment; each completed with one chunk.
+2. **Completed:** Export the seven actual `chunks.id` UUIDs from the same database.
+3. **In progress:** Have a reviewer inspect the stored content and confirm or correct all seven candidate relevance mappings in the annotation template.
+4. Generate and validate `evaluation/retrieval_test_set.json` only after reviewer sign-off.
+5. Rebuild the API image with the sparse runner included and execute the measured sparse benchmark using the documented command above.
+6. Run dense/hybrid only after confirming an embedding provider and vectors are available.
+7. Run generation evaluation and latency measurement only when their model/provider prerequisites are configured.
 8. Update `evaluation/quality_final.json` only with measured values and link reproducible result artifacts.
 
 No target is marked as achieved until it is supported by reproducible benchmark evidence.

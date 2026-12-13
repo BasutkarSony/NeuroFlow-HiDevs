@@ -1,6 +1,6 @@
 {
   "status": "not_measurable",
-  "reason": "Repository does not contain a retrieval ground-truth dataset with relevant_chunk_ids, so quality thresholds are not claimed.",
+  "reason": "Seven real chunk UUID candidates have been collected, but query-to-chunk relevance labels still require human reviewer sign-off. No approved ground-truth JSON dataset or measured benchmark run exists yet.",
   "improvements_implemented": [
     "configurable candidate depth",
     "configurable reranker candidate depth",

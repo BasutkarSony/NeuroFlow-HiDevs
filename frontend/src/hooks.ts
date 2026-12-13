@@ -10,23 +10,50 @@ type Citation = {
   [key: string]: unknown;
 };
 
+type StreamState = {
+  runId: string | null;
+  tokens: string;
+  sources: Source[];
+  citations: Citation[];
+  done: boolean;
+  error: string | null;
+};
+
+function createInitialStreamState(runId: string | null): StreamState {
+  return {
+    runId,
+    tokens: "",
+    sources: [],
+    citations: [],
+    done: false,
+    error: null,
+  };
+}
+
 export function useSSEStream(runId: string | null) {
-  const [tokens, setTokens] = useState("");
-  const [sources, setSources] = useState<Source[]>([]);
-  const [citations, setCitations] = useState<Citation[]>([]);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [streamState, setStreamState] = useState<StreamState>(
+    () => createInitialStreamState(runId)
+  );
 
   useEffect(() => {
     if (!runId) return;
 
     const controller = new AbortController();
 
-    setTokens("");
-    setSources([]);
-    setCitations([]);
-    setDone(false);
-    setError(null);
+    const updateStreamState = (
+      update: (current: StreamState) => StreamState
+    ) => {
+      if (controller.signal.aborted) return;
+
+      setStreamState((current) => {
+        const base =
+          current.runId === runId
+            ? current
+            : createInitialStreamState(runId);
+
+        return update(base);
+      });
+    };
 
     const stream = async () => {
       try {
@@ -65,30 +92,46 @@ export function useSSEStream(runId: string | null) {
             const data = JSON.parse(dataLine.slice(5).trim());
 
             if (data.type === "retrieval_complete") {
-              setSources(data.sources ?? []);
+              updateStreamState((current) => ({
+                ...current,
+                sources: data.sources ?? [],
+              }));
             }
 
             if (data.type === "token") {
-              setTokens((current) => current + (data.delta ?? ""));
+              updateStreamState((current) => ({
+                ...current,
+                tokens: current.tokens + (data.delta ?? ""),
+              }));
             }
 
             if (data.type === "done") {
-              setCitations(data.citations ?? []);
-              setDone(true);
+              updateStreamState((current) => ({
+                ...current,
+                citations: data.citations ?? [],
+                done: true,
+              }));
               return;
             }
 
             if (data.type === "error") {
-              setError(data.message ?? "Generation failed.");
+              updateStreamState((current) => ({
+                ...current,
+                error: data.message ?? "Generation failed.",
+              }));
               return;
             }
           }
         }
       } catch (err) {
         if (!controller.signal.aborted) {
-          setError(
-            err instanceof Error ? err.message : "SSE connection failed."
-          );
+          updateStreamState((current) => ({
+            ...current,
+            error:
+              err instanceof Error
+                ? err.message
+                : "SSE connection failed.",
+          }));
         }
       }
     };
@@ -98,11 +141,16 @@ export function useSSEStream(runId: string | null) {
     return () => controller.abort();
   }, [runId]);
 
+  const visibleState =
+    streamState.runId === runId
+      ? streamState
+      : createInitialStreamState(runId);
+
   return {
-    tokens,
-    sources,
-    citations,
-    done,
-    error,
+    tokens: visibleState.tokens,
+    sources: visibleState.sources,
+    citations: visibleState.citations,
+    done: visibleState.done,
+    error: visibleState.error,
   };
 }

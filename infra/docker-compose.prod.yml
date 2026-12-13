@@ -1,10 +1,11 @@
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment:
       POSTGRES_DB: neuroflow
       POSTGRES_USER: neuroflow
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init:/docker-entrypoint-initdb.d:ro
@@ -13,47 +14,66 @@ services:
         limits:
           memory: 2g
           cpus: "2.0"
-    restart: unless-stopped
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "neuroflow"]
+      test: ["CMD", "pg_isready", "-U", "neuroflow", "-d", "neuroflow"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   redis:
     image: redis:7-alpine
-    command: redis-server --requirepass ${REDIS_PASSWORD} --maxmemory 512mb --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 512mb
+      --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
     deploy:
       resources:
         limits:
-          memory: 512m
+          memory: 768m
           cpus: "0.5"
-    restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?Set REDIS_PASSWORD}", "ping"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   mlflow:
-    image: ghcr.io/mlflow/mlflow:latest
-    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri postgresql://neuroflow:${POSTGRES_PASSWORD}@postgres:5432/mlflow
+    build:
+      context: .
+      dockerfile: infra/mlflow.Dockerfile
+    restart: unless-stopped
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri postgresql://neuroflow:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/mlflow
     depends_on:
       postgres:
         condition: service_healthy
-    restart: unless-stopped
+    expose:
+      - "5000"
 
   api:
     build:
-      context: ..
+      context: .
       dockerfile: backend/Dockerfile
       target: runtime
+    restart: unless-stopped
+    env_file:
+      - ../.env
     environment:
       POSTGRES_HOST: postgres
       REDIS_HOST: redis
       MLFLOW_HOST: mlflow
-    env_file:
-      - ../.env
+      INGESTION_STORAGE_PATH: /data/ingestion
+    volumes:
+      - ingestion_data:/data/ingestion
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,7 +87,6 @@ services:
         limits:
           memory: 1g
           cpus: "1.0"
-    restart: unless-stopped
     read_only: true
     tmpfs:
       - /tmp
@@ -75,19 +94,25 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    expose:
+      - "8000"
 
   worker:
     build:
-      context: ..
+      context: .
       dockerfile: backend/Dockerfile
       target: runtime
-    command: python -m worker
+    command: python -m arq pipelines.ingestion.worker.WorkerSettings
+    restart: unless-stopped
+    env_file:
+      - ../.env
     environment:
       POSTGRES_HOST: postgres
       REDIS_HOST: redis
       MLFLOW_HOST: mlflow
-    env_file:
-      - ../.env
+      INGESTION_STORAGE_PATH: /data/ingestion
+    volumes:
+      - ingestion_data:/data/ingestion
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,21 +124,23 @@ services:
         limits:
           memory: 2g
           cpus: "2.0"
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   frontend:
     build:
       context: ../frontend
+      dockerfile: Dockerfile
       target: runtime
     restart: unless-stopped
+    expose:
+      - "3000"
 
   nginx:
     image: nginx:alpine
+    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
@@ -123,7 +150,8 @@ services:
     depends_on:
       - api
       - frontend
-    restart: unless-stopped
 
 volumes:
   postgres_data:
+  redis_data:
+  ingestion_data:

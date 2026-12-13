@@ -141,7 +141,7 @@ class ContextAssembler:
         )
 
         sentences = re.split(
-            r"(?<=[.!?])\\s+",
+            r"(?<=[.!?])\s+",
             candidate,
         )
 

@@ -1,32 +1,42 @@
 # NeuroFlow Retrieval Benchmark
 
-## Final Status
+## Current status
 
-Status: Ground truth approved and generated; live sparse retrieval measurement pending.
+**Sparse-only retrieval v1: measured.** The approved seven-query dataset was executed against the controlled seven-chunk corpus on 2026-12-13. The measured result is committed in [`retrieval_results_sparse_v1.json`](retrieval_results_sparse_v1.json).
 
-The controlled corpus was ingested in the local NeuroFlow environment on 2026-12-13. Seven real database chunk UUIDs were exported, one for each CSV fixture. The user approved all seven evidence-backed query-to-chunk mappings on 2026-12-13. The reviewed annotations are recorded in `evaluation/retrieval_annotation_template.csv`, and the reproducible dataset is committed at `evaluation/retrieval_test_set.json`.
+| Metric | Measured result | Target | Status |
+|---|---:|---:|---|
+| Hit Rate@10 | 1.0000 (100%) | >0.80 | Meets target |
+| MRR@10 | 0.9048 (90.48%) | >0.60 | Meets target |
+| P95 retrieval latency | 148.32 ms | <4000 ms | Meets target |
 
-No retrieval or generation scores are claimed yet. The values in `evaluation/quality_final.json` therefore remain null until the live benchmark produces measured results.
+Run ID: `87ef68fb-37e6-491a-857f-27d9f0c72062`  
+Benchmark source commit: `ae930ee8fdbd3e7f42dee2209ee512c553cca7fb`  
+Ingestion source commit: `39f60a4013ed85ab0a5aa5e2421c852d30e5bdb9`  
+Corpus: 7 CSV files, 7 completed ingestions, 1 chunk per file (7 chunks total).  
+Dataset: `evaluation/retrieval_test_set.json` (7 approved queries).
 
-## Target Metrics
+### Interpretation and limitations
+
+All seven queries retrieved their approved relevant chunk within the top 10. Six relevant chunks ranked first; one ranked third, producing MRR@10 of 0.9048.
+
+This is a **small controlled sparse-retrieval baseline**, not evidence of production-scale retrieval quality. The corpus contains only seven chunks, and the broad-query fallback can return several or all corpus chunks. Hit Rate@10 therefore demonstrates recall on this fixture but does not establish precision, ranking quality on a large corpus, or generalization to unseen documents. The measured latency is retrieval-only for this run; it is not end-to-end answer latency.
+
+The run used no embedding provider, dense weight 0, sparse weight 1, metadata weight 0, query expansion disabled, and a pass-through reranker. Dense/hybrid retrieval, cross-encoder reranking, and generation evaluation were not measured. Their metrics remain null.
+
+## Target metrics
 
 | Metric | Target |
 |---|---:|
-| Retrieval Hit Rate @10 | >0.80 |
-| Retrieval MRR @10 | >0.60 |
+| Retrieval Hit Rate@10 | >0.80 |
+| Retrieval MRR@10 | >0.60 |
 | Faithfulness | >0.78 |
 | Answer Relevance | >0.75 |
 | Context Precision | >0.72 |
 | Overall Evaluation Score | >0.75 |
-| P95 Query Latency | <4000 ms |
+| P95 query latency | <4000 ms |
 
-## Improvements Implemented
-
-- Configurable retrieval candidate depth
-- Configurable reranker candidate depth
-- Weighted Reciprocal Rank Fusion
-- Configurable query expansion
-- Pipeline configuration consumed by the query API
+The sparse-only results meet the numeric retrieval targets on this controlled fixture. Do not interpret that as the overall evaluation targets being met.
 
 ## Ground-truth requirements
 
@@ -56,11 +66,11 @@ python -m tests.benchmarks.retrieval_benchmark --validate-only
 
 A different dataset path can be supplied with `--dataset`. The validator rejects empty datasets, missing labels, malformed UUIDs, and duplicate relevant IDs. It does not run retrieval and does not produce quality scores.
 
-## Run a measured sparse benchmark
+## Reproduce the sparse benchmark
 
-A live sparse-only runner is available at `evaluation/run_sparse_retrieval_benchmark.py`. It connects to the configured PostgreSQL database, verifies that every ground-truth chunk UUID exists and belongs to the selected tenant, disables embeddings and query expansion, sets dense/metadata fusion weights to zero, and uses a pass-through reranker so no cross-encoder model is downloaded or initialized.
+The live sparse-only runner is available at `evaluation/run_sparse_retrieval_benchmark.py`. It connects to the configured PostgreSQL database, verifies that every ground-truth chunk UUID exists and belongs to the selected tenant, disables embeddings and query expansion, sets dense/metadata fusion weights to zero, and uses a pass-through reranker so no cross-encoder model is downloaded or initialized.
 
-After pulling the approved dataset and rebuilding the API image, run from the repository root:
+After pulling the current main branch and rebuilding the API image, run from the repository root:
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml build api
@@ -73,17 +83,18 @@ docker compose --env-file .env -f infra/docker-compose.yml exec -T api \
   --output - > evaluation/retrieval_results_sparse_v1.json
 ```
 
-The command writes measured JSON to the host-side output file. It does not call the generation API or alter database records. The output records the run ID, source commit, ingestion source commit, corpus metadata, sparse-only configuration, per-query ranks, Hit Rate@K, MRR@K, and P95 retrieval latency.
+The output records the run ID, source commit, ingestion source commit, corpus metadata, sparse-only configuration, per-query ranks, Hit Rate@K, MRR@K, and P95 retrieval latency. Do not overwrite the committed reference result without preserving the prior run.
 
-## Remaining benchmark work
+## Remaining work
 
-1. **Completed:** Ingest all seven CSV fixtures into the controlled local environment; each completed with one chunk.
-2. **Completed:** Export the seven actual `chunks.id` UUIDs from the same database.
-3. **Completed:** User approval of all seven query-to-chunk relevance mappings.
-4. **Completed:** Generate and commit `evaluation/retrieval_test_set.json`.
-5. **Next:** Rebuild the API image with the sparse runner included and execute the measured sparse benchmark using the command above.
-6. Run dense/hybrid only after confirming an embedding provider and vectors are available.
-7. Run generation evaluation and latency measurement only when their model/provider prerequisites are configured.
-8. Update `evaluation/quality_final.json` only with measured values and link reproducible result artifacts.
+1. **Completed:** Ingest the seven controlled CSV fixtures and export actual chunk UUIDs.
+2. **Completed:** User approval of all seven query-to-chunk relevance mappings.
+3. **Completed:** Commit the reproducible ground-truth JSON dataset.
+4. **Completed:** Implement and execute the sparse-only benchmark; commit its measured output.
+5. **Next:** Expand the evaluation corpus and query set to test ranking quality and precision beyond a seven-chunk fixture; include hard negatives and more varied natural-language queries.
+6. Run dense/hybrid retrieval only after confirming an embedding provider and stored vectors are available.
+7. Measure cross-encoder reranking separately when its model/runtime prerequisites are available.
+8. Run generation evaluation and end-to-end latency measurement only when the required model/provider is configured.
+9. Keep every unmeasured metric null. Update this document and `evaluation/quality_final.json` only with reproducible measurements.
 
-No target is marked as achieved until it is supported by reproducible benchmark evidence.
+No overall evaluation or production-readiness claim is made from this sparse-only baseline.

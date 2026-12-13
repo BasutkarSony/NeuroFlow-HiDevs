@@ -2,9 +2,9 @@
 
 ## Final Status
 
-Status: Not measurable.
+Status: Ground-truth candidates collected; human review pending; metrics not measurable.
 
-The repository does not contain a reviewed retrieval ground-truth dataset with real `relevant_chunk_ids`, so final retrieval quality cannot be calculated without inventing evidence. The values in `evaluation/quality_final.json` therefore remain null.
+The controlled corpus was ingested in the local NeuroFlow environment on 2026-12-13. Seven real database chunk UUIDs were exported, one for each CSV fixture, and added to the annotation template as evidence-backed candidate labels. These labels are not yet human-approved: reviewer fields remain blank and each row records that sign-off is pending. The benchmark JSON has deliberately not been generated, and no retrieval or generation scores are claimed. The values in `evaluation/quality_final.json` therefore remain null.
 
 ## Target Metrics
 
@@ -30,13 +30,13 @@ The repository does not contain a reviewed retrieval ground-truth dataset with r
 
 The database defines `chunks.id` as a UUID. Every `relevant_chunk_ids` entry must therefore be an actual chunk UUID collected from the database after corpus ingestion and approved by a human reviewer. Document UUIDs, invented values, and guessed labels are not valid substitutes.
 
-Use `evaluation/retrieval_annotation_template.csv` to record the query, expected source, supporting fact, actual relevant chunk UUIDs, reviewer, and notes. The template's blank ID fields are intentional until ingestion and annotation have taken place.
+Use `evaluation/retrieval_annotation_template.csv` to record the query, expected source, supporting fact, actual relevant chunk UUIDs, reviewer, and notes. The template contains actual chunk UUID candidates collected after ingestion. They remain provisional until a reviewer signs off.
 
 The controlled corpus and ingestion/annotation procedure are documented in [`evaluation/corpus/README.md`](corpus/README.md).
 
 ## Build the JSON dataset from reviewed annotations
 
-The annotation template is the source of truth for human review. After every row has been reviewed and populated with actual chunk UUIDs, convert it into the benchmark JSON format with:
+The annotation template is the source of truth for human review. Candidate chunk UUIDs are now populated from the completed ingestion export. A reviewer must inspect each stored chunk, confirm or correct each mapping, and fill the reviewer/notes fields before converting the CSV into benchmark JSON with:
 
 ```bash
 python -m evaluation.build_retrieval_dataset \

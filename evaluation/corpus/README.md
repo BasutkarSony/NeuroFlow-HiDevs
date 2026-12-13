@@ -97,13 +97,13 @@ python -m evaluation.build_retrieval_dataset \
   --output evaluation/retrieval_test_set.json
 ```
 
-The builder rejects blank labels, duplicate query IDs, malformed or repeated chunk UUIDs, and missing required columns. It does not invent labels or modify the CSV. The generated JSON is created only after the complete CSV passes validation. Then run:
+The builder rejects blank labels, duplicate query IDs, malformed or repeated chunk UUIDs, and missing required columns. It does not invent labels or modify the CSV. The generated JSON is created only after the complete CSV passes validation. Then run the offline dataset validation:
 
 ```bash
-python tests/benchmarks/retrieval_benchmark.py
+python -m tests.benchmarks.retrieval_benchmark --validate-only
 ```
 
-The benchmark still requires a configured retrieval pipeline to calculate scores; generating the JSON validates annotations but does not claim retrieval quality.
+This command validates the reviewed JSON schema and UUID labels only. It does not execute retrieval or calculate quality scores. A measured benchmark still requires a configured retrieval pipeline in a controlled environment, as described in [`retrieval_benchmark.md`](../retrieval_benchmark.md).
 
 ## Benchmark controls and limitations
 

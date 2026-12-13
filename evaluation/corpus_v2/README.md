@@ -8,6 +8,10 @@ This is a versioned expansion of the v1 controlled corpus. It is deliberately se
 - `retrieval-and-ranking.csv`: query processing, dense/sparse/metadata candidate sources, reciprocal-rank fusion, depth controls, and reranking.
 - `tenant-and-context.csv`: tenant predicates, ground-truth ownership checks, context assembly, and provenance.
 - `measurement-and-quality.csv`: metric definitions, dataset validation boundaries, hard negatives, and v1 interpretation.
+- `hard-negatives/ingestion-decoys.csv`: CSV import, pagination, indexing batches, and archive identifiers that resemble ingestion/chunking concepts but do not answer the ingestion questions.
+- `hard-negatives/retrieval-decoys.csv`: help-center ranking, product recommendations, analytics fusion, and vector capacity topics that resemble retrieval terminology but do not describe the NeuroFlow retrieval implementation.
+- `hard-negatives/tenant-decoys.csv`: workspace access, audit provenance, UUID syntax, and chat context topics that are not sufficient proof of tenant-scoped chunk relevance.
+- `hard-negatives/measurement-decoys.csv`: business hit rate, support precision, load-test latency, and classification negatives that are not the retrieval metrics under evaluation.
 - `candidate_queries.csv`: 24 candidate questions with expected source, evidence anchor, and likely confounder topics. These are candidates, not approved labels.
 - `annotation_template.csv`: annotation rows with intentionally blank chunk UUIDs.
 
@@ -18,7 +22,7 @@ This is a versioned expansion of the v1 controlled corpus. It is deliberately se
 ## Ingestion and annotation workflow
 
 1. Pull this branch into the controlled Codespace and inspect the diff.
-2. Ingest each of the four CSV files separately into one dedicated test tenant. Keep the ingestion IDs and credentials outside Git.
+2. Ingest all eight CSV fixtures separately into one dedicated test tenant: the four answer-bearing source fixtures and the four hard-negative decoy fixtures. Keep the ingestion IDs and credentials outside Git.
 3. Wait for every ingestion to report complete. Record the exact source commit, tenant ID label (not credentials), ingestion date, extraction/page counts, and configured embedding provider in a local run note.
 4. Use a read-only SQL query against the same database to export each stored chunk's UUID, parent document filename, chunk index, content, and metadata. Verify tenant ownership. Do not infer chunk IDs from document IDs, row numbers, or fixture names.
 5. Inspect actual chunk text. For every candidate query, mark every chunk that directly supports the answer. Include hard negatives in the corpus, but do not label them relevant merely because they share vocabulary.
@@ -46,7 +50,7 @@ After the ingestion and annotation steps are complete, create `evaluation/retrie
   "source_commit": null,
   "ingestion_date": null,
   "corpus": {
-    "files": 4,
+    "files": 8,
     "completed_ingestions": null,
     "total_chunks": null
   }
@@ -76,7 +80,7 @@ The CSV extractor emits Markdown table pages in blocks of up to 100 rows when a 
 
 ## Hard-negative design
 
-The four documents deliberately cover adjacent concepts: extraction versus chunking, query expansion versus metadata filters, tenant ownership versus relevance, and Hit Rate versus precision. During annotation, identify chunks that share key terms but do not answer the question. The candidate query's `hard_negative_topics` field is a review hint, not a relevance label.
+The four answer-bearing documents deliberately cover adjacent concepts: extraction versus chunking, query expansion versus metadata filters, tenant ownership versus relevance, and Hit Rate versus precision. The four `hard-negatives/` fixtures add decoy passages about nearby but distinct concepts. They are designed to share vocabulary with candidate questions without supplying the expected answer. During annotation, inspect the actual stored chunks and confirm which decoys are genuinely confusable for each query; do not automatically label every decoy as a hard negative for every question. The candidate query's `hard_negative_topics` field is a review hint, not a relevance label. Keep the relevance labels blank until reviewers have inspected actual chunk content.
 
 ## Reproducibility and privacy
 

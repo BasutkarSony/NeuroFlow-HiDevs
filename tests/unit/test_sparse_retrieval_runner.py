@@ -56,15 +56,34 @@ def test_pass_through_reranker_preserves_sparse_order():
     assert [item.chunk_id for item in result] == ["first"]
 
 
-def test_load_ingestion_manifest_requires_retrieval_v1(tmp_path):
+def test_load_ingestion_manifest_accepts_matching_benchmark_id(tmp_path):
     path = tmp_path / "manifest.json"
     payload = {"benchmark": "retrieval-v1", "source_commit": "abc"}
     path.write_text(json.dumps(payload), encoding="utf-8")
-    assert load_ingestion_manifest(str(path))["source_commit"] == "abc"
+    assert load_ingestion_manifest(str(path), "retrieval-v1")["source_commit"] == "abc"
 
 
 def test_load_ingestion_manifest_rejects_wrong_benchmark(tmp_path):
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps({"benchmark": "other"}), encoding="utf-8")
     with pytest.raises(ValueError, match="retrieval-v1"):
-        load_ingestion_manifest(str(path))
+        load_ingestion_manifest(str(path), "retrieval-v1")
+
+
+
+def test_load_ingestion_manifest_accepts_retrieval_v2(tmp_path):
+    path = tmp_path / "manifest.json"
+    path.write_text(
+        json.dumps({"benchmark": "retrieval-v2", "status": "pending"}),
+        encoding="utf-8",
+    )
+
+    assert load_ingestion_manifest(str(path), "retrieval-v2")["benchmark"] == "retrieval-v2"
+
+
+def test_load_ingestion_manifest_rejects_v1_manifest_for_v2_run(tmp_path):
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({"benchmark": "retrieval-v1"}), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="does not describe retrieval-v2"):
+        load_ingestion_manifest(str(path), "retrieval-v2")

@@ -58,12 +58,12 @@ Once the approved annotation CSV has been converted to `evaluation/retrieval_tes
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml build api
 docker compose --env-file .env -f infra/docker-compose.yml up -d api
-docker compose --env-file .env -f infra/docker-compose.yml exec -T api \\
-  python -m evaluation.run_sparse_retrieval_benchmark \\
-  --benchmark-id retrieval-v2 \\
-  --dataset evaluation/retrieval_test_set_v2.json \\
-  --source-commit "$(git rev-parse HEAD)" \\
-  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \\
+docker compose --env-file .env -f infra/docker-compose.yml exec -T api \
+  python -m evaluation.run_sparse_retrieval_benchmark \
+  --benchmark-id retrieval-v2 \
+  --dataset evaluation/retrieval_test_set_v2.json \
+  --source-commit "$(git rev-parse HEAD)" \
+  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \
   --output - > evaluation/retrieval_results_sparse_v2.json
 ```
 

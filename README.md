@@ -1,218 +1,149 @@
 # NeuroFlow
 
-NeuroFlow is a production-grade multi-modal LLM orchestration platform designed for Retrieval-Augmented Generation (RAG), automated evaluation, fine-tuning workflows, model routing, and real-time observability.
+NeuroFlow is a modular LLM orchestration platform for retrieval-augmented generation (RAG), document ingestion, model-provider routing, asynchronous evaluation, and operational monitoring.
 
-## What is NeuroFlow
+> **Project status:** The local Docker Compose stack has been exercised in a Codespace, including API health checks and file ingestion through the ARQ worker. CI validates unit/integration tests, frontend build, security checks, database migrations, and container startup/ingestion smoke tests. A live public cloud deployment has **not** been verified. Do not treat the production deployment configuration as a deployed service.
 
-NeuroFlow provides an end-to-end architecture for building reliable LLM applications that can ingest information from multiple modalities, retrieve relevant context, generate grounded responses, evaluate generation quality, and continuously improve model performance.
+## What is implemented
 
-## Key Features
+- FastAPI backend with bearer-token authentication and tenant-scoped resources.
+- File and URL ingestion endpoints with asynchronous ARQ processing.
+- PostgreSQL with pgvector, Redis-backed queues, and MLflow tracking.
+- Configurable retrieval pipeline with sparse PostgreSQL full-text search and optional dense retrieval, metadata retrieval, weighted Reciprocal Rank Fusion, and reranking.
+- RAG query processing and Server-Sent Events (SSE) streaming.
+- Evaluation job infrastructure, run/pipeline APIs, and fine-tuning job APIs.
+- Next.js frontend.
+- Prometheus metrics, Grafana dashboards, and Jaeger tracing components in the local Compose stack.
+- GitHub Actions CI, dependency/security checks, container build and image scanning.
 
-- Multi-modal document ingestion
-- Text extraction and intelligent chunking
-- Vector and keyword-based hybrid retrieval
-- Reciprocal Rank Fusion (RRF)
-- Cross-encoder reranking
-- RAG-based generation
-- Multi-model LLM routing
-- Server-Sent Events (SSE) streaming
-- Citation and provenance tracking
-- Automated LLM-as-Judge evaluation
-- RAGAS-based quality metrics
-- Named, config-driven RAG pipelines
-- Fine-tuning data extraction and model tracking
-- MLflow experiment tracking
-- Production resilience and observability
-- Secure API and prompt-injection defenses
-
-## Tech Stack
-
-### Backend
-
-- Python
-- FastAPI
-- Pydantic
-- SQLAlchemy
-- PostgreSQL
-- pgvector
-- Redis
-
-### AI and RAG
-
-- LLM provider abstraction
-- Embedding models
-- Hybrid search
-- Reciprocal Rank Fusion
-- Cross-encoder reranking
-- RAGAS evaluation
-- LLM-as-Judge evaluation
-- Fine-tuning pipelines
-
-### Frontend
-
-- Next.js
-- React
-- TypeScript
-
-### MLOps and Observability
-
-- MLflow
-- OpenTelemetry
-- Prometheus
-- Structured logging
-
-### Infrastructure
-
-- Docker
-- Docker Compose
-- GitHub Actions
-- Railway / Render
+Some advertised capabilities depend on configured external model providers and are not fully validated end to end. See [Known limitations](#known-limitations).
 
 ## Architecture
 
-NeuroFlow is organized into five primary AI subsystems:
+The main runtime components are the Next.js frontend, FastAPI API, ARQ background worker, PostgreSQL/pgvector, Redis, and MLflow. Prometheus, Grafana, and Jaeger provide monitoring/tracing components in the development Compose stack.
 
-1. **Ingestion** — processes documents and multimodal inputs into queryable vector representations.
-2. **Retrieval** — combines vector search, keyword search, metadata filtering, RRF fusion, and reranking.
-3. **Generation** — assembles grounded prompts, routes requests to appropriate LLMs, and streams responses.
-4. **Evaluation** — asynchronously measures generation and retrieval quality.
-5. **Fine-Tuning** — extracts high-quality examples, manages training jobs, tracks experiments, and evaluates improved models.
+See [System architecture](docs/architecture.md) for subsystem flows and [API contracts](docs/api-contracts.md) for the currently documented API surface.
 
-Detailed architecture and data flows are documented in [`docs/architecture.md`](docs/architecture.md).
+## Documentation
 
-## API
+- [System architecture](docs/architecture.md)
+- [API contracts](docs/api-contracts.md)
+- [Deployment and operations status](docs/deployment.md)
+- [Operations runbook](docs/runbook.md)
+- [Architecture decision records](docs/adr/)
+- [Retrieval benchmark](evaluation/retrieval_benchmark.md)
+- [Data models](docs/data-models.md)
 
-The implemented REST API contracts are documented in [`docs/api-contracts.md`](docs/api-contracts.md).
-
-## Architecture Decision Records
-
-Key architectural decisions are documented as ADRs:
-
-- [`ADR 001 — Vector Store`](docs/adr/001-vector-store.md)
-- [`ADR 002 — Chunking Strategy`](docs/adr/002-chunking-strategy.md)
-- [`ADR 003 — Evaluation Framework`](docs/adr/003-evaluation-framework.md)
-- [`ADR 004 — Model Routing`](docs/adr/004-model-routing.md)
-
-## Project Structure
+## Repository layout
 
 ```text
 NeuroFlow-HiDevs/
-├── backend/
-├── frontend/
-├── pipelines/
-├── evaluation/
-├── infra/
-├── docs/
-│   ├── architecture.md
-│   ├── api-contracts.md
-│   ├── data-models.md
-│   └── adr/
-├── .gitignore
-└── README.md
+├── backend/                 # FastAPI application, providers, security, jobs
+├── frontend/                # Next.js application
+├── pipelines/                # Retrieval and ARQ ingestion/evaluation workers
+├── evaluation/               # Ground truth, benchmark runner and quality record
+├── infra/                    # Compose, migrations, Nginx, Prometheus, Grafana
+├── sdk/                      # Python client SDK
+├── tests/                    # Unit, integration and benchmark tests
+└── docs/                     # Architecture, API, deployment, ADRs and runbook
 ```
-## Production Deployment
 
-The production stack uses Nginx for TLS termination with a self-signed certificate for development/testing. For production, replace `infra/nginx/certs/server.crt` and `infra/nginx/certs/server.key` with certificates issued by Let's Encrypt (for example, using Certbot), while keeping the same certificate paths configured in Nginx.
+## Quick start: local Docker Compose
 
+### Prerequisites
 
-## Quality Metrics
+- Docker Engine and Docker Compose plugin.
+- An LLM provider API key only when you want provider-backed embeddings, image extraction, or generation features.
 
-Final evaluation status is recorded in `evaluation/quality_final.json`. The repository currently reports the metrics as not measurable because the required retrieval ground-truth dataset with `relevant_chunk_ids` is absent. No metric values are fabricated.
-
-| Metric | Final Value | Target |
-|---|---:|---:|
-| Retrieval Hit Rate @10 | Not measurable | >0.80 |
-| Retrieval MRR @10 | Not measurable | >0.60 |
-| Faithfulness | Not measurable | >0.78 |
-| Answer Relevance | Not measurable | >0.75 |
-| Context Precision | Not measurable | >0.72 |
-| Overall Evaluation Score | Not measurable | >0.75 |
-| P95 Query Latency | Not measurable | <4000 ms |
-
-Implemented improvements: configurable candidate depth, reranker candidate depth, weighted Reciprocal Rank Fusion, query expansion, and pipeline configuration consumed by the query API.
-
-## Quick Start
+### Start the stack
 
 ```bash
 git clone https://github.com/BasutkarSony/NeuroFlow-HiDevs.git
 cd NeuroFlow-HiDevs
 cp .env.example .env
-docker compose -f infra/docker-compose.yml up --build
 ```
 
-Set `POSTGRES_PASSWORD` and `REDIS_PASSWORD` in `.env`. Configure an LLM provider key when embedding or image extraction is required, and replace development authentication secrets before production use. Redis uses append-only persistence (`appendfsync everysec`) on the `redis_data` volume and `noeviction` so memory pressure cannot silently evict queued jobs; if Redis reaches its memory limit, new writes fail and the API reports queue submission failure instead. The Redis, API, and worker Compose services use `restart: unless-stopped` so they recover after process/container exits. The ARQ worker retries transient ingestion exceptions up to five attempts with short exponential backoff; invalid input and missing source files fail immediately. A process killed mid-job is recovered by a lease-aware scan: the worker checks queued records and processing records older than the ARQ lease at startup and every minute, then re-enqueues eligible documents. PostgreSQL advisory locking coordinates recovery scans across worker replicas.
+Set non-empty values for `POSTGRES_PASSWORD` and `REDIS_PASSWORD` in `.env`. Replace `JWT_SECRET_KEY` and `AUTH_CLIENT_SECRET` with strong, unique values before using the stack beyond local development. Then run:
 
-## API Reference
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml config --quiet
+docker compose --env-file .env -f infra/docker-compose.yml up --build -d
+```
 
-The implemented FastAPI endpoints are listed below. Protected endpoints require Bearer authentication.
+The API is exposed at `http://localhost:8000`; its interactive OpenAPI page is normally available at `http://localhost:8000/docs`. The Compose file also exposes PostgreSQL, Redis, MLflow, Prometheus, Grafana, and Jaeger ports for local development. Do not expose these development ports directly to the public internet.
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| POST | `/auth/token` | No | Issue an access token |
-| GET | `/health` | No | Service health |
-| GET | `/metrics` | No | Prometheus metrics |
-| GET | `/` | No | Service information |
-| POST | `/query` | Yes | Execute a RAG query |
-| GET | `/query/{run_id}/stream` | Yes | Stream query output using SSE |
-| GET | `/evaluations/stream` | Yes | Stream evaluation events |
-| GET | `/evaluations/{run_id}` | Yes | Retrieve an evaluation |
-| PATCH | `/runs/{run_id}/rating` | Yes | Rate a run |
-| GET | `/finetune/training-data/preview` | Yes | Preview training data |
-| GET | `/finetune/jobs` | Yes | List fine-tuning jobs |
-| POST | `/finetune/jobs` | Yes | Create a fine-tuning job |
-| GET | `/finetune/jobs/{job_id}` | Yes | Retrieve a fine-tuning job |
-| GET | `/pipelines` | Yes | List pipelines |
-| POST | `/pipelines` | Yes | Create a pipeline |
-| GET | `/pipelines/{pipeline_id}` | Yes | Retrieve a pipeline |
-| PATCH | `/pipelines/{pipeline_id}` | Yes | Update a pipeline |
-| DELETE | `/pipelines/{pipeline_id}` | Yes | Delete a pipeline |
-| GET | `/pipelines/{pipeline_id}/runs` | Yes | List pipeline runs |
-| GET | `/pipelines/{pipeline_id}/analytics` | Yes | Pipeline analytics |
-| POST | `/pipelines/compare` | Yes | Compare pipelines |
-| POST | `/ingest` | Yes | Queue URL ingestion |
-| POST | `/ingest/file` | Yes | Queue file ingestion (25 MiB max) |
-| GET | `/ingest/{document_id}` | Yes | Retrieve tenant-scoped ingestion status |
+Check service health:
 
-Full request and response contracts are documented in `docs/api-contracts.md`.
+```bash
+curl -fsS http://localhost:8000/health
+```
 
-## SDK Usage
+Stop the local stack without deleting persistent volumes:
 
-Install the local Python SDK with `pip install ./sdk`.
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml down
+```
 
-See sdk/examples/quickstart.py for the complete ingest-to-query streaming example. The SDK supports Bearer authentication, rate-limit retries, SSE streaming, evaluation polling, and pipeline management.
+### Configuration notes
 
-## Configuration
+The Compose stack expects `POSTGRES_PASSWORD` and `REDIS_PASSWORD`. Backend settings also support `JWT_SECRET_KEY`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, and provider-specific API keys. The sample file is a starting point, not a production secret store. Never commit `.env` or real credentials.
 
-Copy `.env.example` to `.env`.
+Redis in the local Compose stack uses AOF persistence and `noeviction` to avoid silently evicting queued jobs. If Redis reaches its memory limit, writes fail and the API can report a queue submission failure. The ARQ worker retries transient ingestion exceptions and has lease-aware recovery for abandoned jobs.
 
-**Required for Docker Compose:** `POSTGRES_PASSWORD` and `REDIS_PASSWORD`. Configure at least one LLM provider key for embedding and image ingestion. The API settings also support `JWT_SECRET_KEY`; development defaults must be replaced before production. `POSTGRES_URL` and `REDIS_URL` in `.env.example` are not consumed by the current backend settings.
+## API overview
 
-**Optional:** `MLFLOW_TRACKING_URI`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN`, `ENVIRONMENT`, and `LOG_LEVEL`.
+Protected routes require a bearer token. The health endpoint is unauthenticated.
 
-Never commit `.env` or provider credentials.
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/token` | Obtain an access token |
+| GET | `/health` | API and dependency health |
+| GET | `/metrics` | Prometheus metrics |
+| POST | `/ingest` | Queue URL ingestion |
+| POST | `/ingest/file` | Queue file ingestion (25 MiB maximum) |
+| GET | `/ingest/{document_id}` | Tenant-scoped ingestion status |
+| POST | `/query` | Submit a RAG query |
+| GET | `/query/{run_id}/stream` | Stream query output |
+| GET | `/evaluations/stream` | Stream evaluation events |
+| GET | `/evaluations/{run_id}` | Retrieve an evaluation |
+| GET / POST / PATCH / DELETE | `/pipelines` and `/pipelines/{pipeline_id}` | Manage named pipelines |
+| GET | `/pipelines/{pipeline_id}/runs` | Pipeline run history |
+| GET | `/pipelines/{pipeline_id}/analytics` | Pipeline analytics |
+| GET / POST | `/finetune/jobs` | List or create fine-tuning jobs |
+| GET | `/finetune/jobs/{job_id}` | Retrieve fine-tuning job status |
 
-## Known Limitations
+Refer to [API contracts](docs/api-contracts.md) and the live OpenAPI schema for request/response details. Treat discrepancies between older contract examples and the live application as documentation defects to be corrected against the implementation.
 
-- Retrieval and generation quality metrics cannot currently be measured because the required retrieval ground-truth dataset is absent.
-- The ingestion-status endpoint is available at `GET /ingest/{document_id}`; SDK polling support is not currently documented or verified.
-- Non-image documents can be processed without an embedding provider, but they will have no vector embeddings. Image ingestion requires a configured OpenAI provider.
-- Uploaded source files are retained in the shared ingestion volume; an automated retention policy is not yet defined.
-- Production TLS expects certificate files at the configured Nginx paths; trusted production certificates must replace development/testing certificates.
-- Fine-tuning depends on configured model/runtime infrastructure and available training data.
-- No live deployment URL is currently configured in the repository.
+## Evaluation status
 
-## What to Build Next
+The retrieval-v1 ground-truth dataset now contains seven approved query-to-chunk mappings backed by actual chunk UUIDs from a controlled ingestion run. The live sparse retrieval benchmark still needs to be executed against that same tenant/database. Dense/hybrid evaluation requires configured embeddings; generation metrics require the relevant model/evaluator setup.
 
-1. Add and version a representative retrieval ground-truth dataset.
-2. Run the complete evaluation sprint and populate `evaluation/quality_final.json` with measured values.
-3. Add SDK polling support for the ingestion-status API.
-4. Expand integration and production deployment tests.
-5. Replace development TLS certificates with managed production certificates.
+The authoritative state and numeric values are in [`evaluation/quality_final.json`](evaluation/quality_final.json). Null values mean **not measured**, not zero and not passed. See [Retrieval benchmark](evaluation/retrieval_benchmark.md) for the reproducible procedure.
 
-## Operations
+## Deployment status
 
-Operational troubleshooting procedures are documented in `docs/runbook.md`.
+The development Compose stack is the verified reference environment. A separate production Compose configuration exists at [`infra/docker-compose.prod.yml`](infra/docker-compose.prod.yml), but the public deployment, TLS issuance, backup/restore, scaling, and production smoke tests have not been demonstrated. Follow [Deployment and operations status](docs/deployment.md) before using that configuration. Do not claim production-ready or deployed until the checklist has been completed and evidence recorded.
 
-## Architecture Diagram
+## Security
 
-NeuroFlow architecture: see `docs/image.png`.
+- Keep secrets in environment variables or a managed secret store.
+- Use unique strong passwords and signing keys per environment.
+- Do not expose PostgreSQL, Redis, MLflow, Prometheus, Grafana, or Jaeger publicly unless access is controlled.
+- Use trusted TLS certificates and a reviewed reverse-proxy/security policy for public deployment.
+- Back up PostgreSQL and ingestion source storage, and test restores before production.
+- Review dependency and image-scan findings before releases.
+
+## Known limitations
+
+- No verified public production URL is recorded in this repository.
+- The production Compose file and cloud deployment procedure require end-to-end validation; documentation is not evidence of deployment.
+- Retrieval-v1 sparse metrics have not yet been measured; dense/hybrid and generation evaluation have additional provider prerequisites.
+- Documents ingested without an embedding provider can be chunked but do not receive vector embeddings.
+- Image ingestion requires the configured vision-capable provider path.
+- An automated source-file retention/deletion policy for ingestion uploads is not yet established.
+- Fine-tuning job APIs do not by themselves prove that an external fine-tuning provider has been configured and successfully run.
+- The API contract document contains older illustrative examples; verify behavior against the live OpenAPI schema before relying on every example.
+
+## Contributing and checks
+
+Before submitting a change, run the relevant Python tests, frontend lint/build, and Compose configuration validation. Pull requests are checked by GitHub Actions for tests, lint/type checks, security, migrations, frontend build, container build, and ingestion smoke tests. A passing CI run validates the tested code paths; it does not replace a live deployment or production acceptance test.

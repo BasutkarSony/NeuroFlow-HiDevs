@@ -75,13 +75,13 @@ The repository currently has no live API URL or credentials wired into a standal
 
 ## Required next benchmark
 
-1. Ingest each CSV in the controlled corpus into a running NeuroFlow environment.
-2. Wait for each ingestion to complete and confirm non-zero chunk counts.
-3. Collect actual `chunks.id` UUIDs from the same database.
-4. Have a reviewer verify every query-to-chunk relevance label.
-5. Version the approved JSON dataset.
-6. Run sparse-only and, when embeddings are available, dense/hybrid retrieval benchmarks.
-7. Run generation evaluation and latency measurement under a documented environment.
+1. **Completed:** Ingest all seven CSV fixtures into the controlled local environment; each completed with one chunk.
+2. **Completed:** Export the seven actual `chunks.id` UUIDs from the same database.
+3. **In progress:** Have a reviewer inspect the stored content and confirm or correct all seven candidate relevance mappings in the annotation template.
+4. Generate and validate `evaluation/retrieval_test_set.json` only after reviewer sign-off.
+5. Add a deterministic benchmark runner that constructs the intended `RetrievalPipeline` from the controlled environment and records its configuration.
+6. Run sparse-only retrieval; run dense/hybrid only after confirming an embedding provider and vectors are available.
+7. Run generation evaluation and latency measurement only when their model/provider prerequisites are configured.
 8. Update `evaluation/quality_final.json` only with measured values and link reproducible result artifacts.
 
 No target is marked as achieved until it is supported by reproducible benchmark evidence.

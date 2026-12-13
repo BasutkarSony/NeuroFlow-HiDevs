@@ -60,7 +60,8 @@ def test_load_ingestion_manifest_accepts_matching_benchmark_id(tmp_path):
     path = tmp_path / "manifest.json"
     payload = {"benchmark": "retrieval-v1", "source_commit": "abc"}
     path.write_text(json.dumps(payload), encoding="utf-8")
-    assert load_ingestion_manifest(str(path), "retrieval-v1")["source_commit"] == "abc"
+    manifest = load_ingestion_manifest(str(path), "retrieval-v1")
+    assert manifest["source_commit"] == "abc"
 
 
 def test_load_ingestion_manifest_rejects_wrong_benchmark(tmp_path):

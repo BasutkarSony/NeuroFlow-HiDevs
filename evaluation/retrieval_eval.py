@@ -89,7 +89,7 @@ def check_evaluation_readiness() -> int:
             )
         print(
             "Evaluation metadata is valid. Retrieval scores remain unmeasured "
-            "because no labelled ground-truth dataset is available."
+            "because the live retrieval benchmark has not been run yet."
         )
         return 0
 

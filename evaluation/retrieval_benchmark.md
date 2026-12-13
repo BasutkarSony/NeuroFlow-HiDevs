@@ -73,14 +73,32 @@ The asynchronous `benchmark(pipeline, dataset, k=10)` function in `tests/benchma
 
 The repository currently has no live API URL or credentials wired into a standalone benchmark command. The CI workflow therefore validates the benchmark logic with unit tests; it does not claim live retrieval metrics.
 
+## Sparse-only benchmark runner
+
+A live sparse-only runner is available at `evaluation/run_sparse_retrieval_benchmark.py`. It connects to the configured PostgreSQL database, verifies that every ground-truth chunk UUID exists and belongs to the selected tenant, disables embeddings and query expansion, sets dense/metadata fusion weights to zero, and uses a pass-through reranker so no cross-encoder model is downloaded or initialized.
+
+After the human reviewer signs off the annotation CSV and the JSON dataset has been generated, rebuild the API image so the evaluation tooling is included, then run from the repository root:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml build api
+docker compose --env-file .env -f infra/docker-compose.yml up -d api
+docker compose --env-file .env -f infra/docker-compose.yml exec -T api \
+  python -m evaluation.run_sparse_retrieval_benchmark \
+  --dataset evaluation/retrieval_test_set.json \
+  --source-commit "$(git rev-parse HEAD)" \
+  --output - > evaluation/retrieval_results_sparse_v1.json
+```
+
+The command writes measured JSON to the host-side output file. It does not call the generation API or alter database records. The output records the run ID, source commit, sparse-only configuration, per-query ranks, Hit Rate@K, MRR@K, and P95 retrieval latency.
+
 ## Required next benchmark
 
 1. **Completed:** Ingest all seven CSV fixtures into the controlled local environment; each completed with one chunk.
 2. **Completed:** Export the seven actual `chunks.id` UUIDs from the same database.
 3. **In progress:** Have a reviewer inspect the stored content and confirm or correct all seven candidate relevance mappings in the annotation template.
 4. Generate and validate `evaluation/retrieval_test_set.json` only after reviewer sign-off.
-5. Add a deterministic benchmark runner that constructs the intended `RetrievalPipeline` from the controlled environment and records its configuration.
-6. Run sparse-only retrieval; run dense/hybrid only after confirming an embedding provider and vectors are available.
+5. Rebuild the API image with the sparse runner included and execute the measured sparse benchmark using the documented command above.
+6. Run dense/hybrid only after confirming an embedding provider and vectors are available.
 7. Run generation evaluation and latency measurement only when their model/provider prerequisites are configured.
 8. Update `evaluation/quality_final.json` only with measured values and link reproducible result artifacts.
 

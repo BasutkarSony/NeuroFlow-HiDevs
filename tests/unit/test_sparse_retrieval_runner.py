@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluation.run_sparse_retrieval_benchmark import PassThroughReranker, load_dataset, percentile
+from evaluation.run_sparse_retrieval_benchmark import (\n    PassThroughReranker,\n    load_dataset,\n    load_ingestion_manifest,\n    percentile,\n)
 
 CHUNK_ID = "20fe968e-34d5-4af8-b678-caf81f3efe93"
 
@@ -38,3 +38,14 @@ def test_pass_through_reranker_preserves_sparse_order():
     candidates = [SimpleNamespace(chunk_id="first"), SimpleNamespace(chunk_id="second")]
     result = asyncio.run(reranker.rerank("query", candidates, top_k=1))
     assert [item.chunk_id for item in result] == ["first"]
+
+def test_load_ingestion_manifest_requires_retrieval_v1(tmp_path):
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({"benchmark": "retrieval-v1", "source_commit": "abc"}), encoding="utf-8")
+    assert load_ingestion_manifest(str(path))["source_commit"] == "abc"
+
+def test_load_ingestion_manifest_rejects_wrong_benchmark(tmp_path):
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({"benchmark": "other"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="retrieval-v1"):
+        load_ingestion_manifest(str(path))

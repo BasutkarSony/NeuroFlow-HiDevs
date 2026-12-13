@@ -151,3 +151,7 @@ Before submitting a change, run the relevant Python tests, frontend lint/build, 
 ## Architecture overview diagram
 
 The architecture is maintained as source in [`docs/architecture.md`](docs/architecture.md). The historical `docs/image.png` is retained for reference only and is not treated as the authoritative architecture diagram.
+
+## Architecture overview diagram
+
+The architecture is maintained as source in [`docs/architecture.md`](docs/architecture.md), including version-controlled Mermaid diagrams that can be reviewed and updated alongside the implementation. The historical `docs/image.png` is retained for reference only and is not the authoritative architecture diagram.

@@ -8,7 +8,6 @@ import argparse
 import asyncio
 import json
 import math
-import os
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -70,6 +69,19 @@ def load_dataset(path: str) -> list[dict[str, Any]]:
     return validated
 
 
+def load_ingestion_manifest(path: str) -> dict[str, Any]:
+    source = Path(path)
+    if not source.is_file():
+        raise FileNotFoundError(f"Ingestion manifest not found: {path}")
+    try:
+        manifest = json.loads(source.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Ingestion manifest is not valid JSON: {path}") from exc
+    if not isinstance(manifest, dict) or manifest.get("benchmark") != "retrieval-v1":
+        raise ValueError("Ingestion manifest does not describe retrieval-v1.")
+    return manifest
+
+
 def percentile(values: list[float], fraction: float) -> float:
     if not values:
         raise ValueError("Cannot calculate a percentile from no measurements.")
@@ -116,6 +128,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
     settings = get_settings()
     client_id = args.client_id or settings.auth_client_id
     dataset = load_dataset(args.dataset)
+    ingestion_manifest = load_ingestion_manifest(args.ingestion_manifest)
     started_at = datetime.now(UTC).isoformat()
     db = await asyncpg.create_pool(
         dsn=settings.postgres_dsn,
@@ -181,6 +194,10 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             "run_id": str(uuid.uuid4()),
             "started_at": started_at,
             "source_commit": args.source_commit,
+            "ingestion_source_commit": ingestion_manifest.get("source_commit"),
+            "ingestion_date": ingestion_manifest.get("ingestion_date"),
+            "ingestion_manifest": args.ingestion_manifest,
+            "corpus": ingestion_manifest.get("corpus"),
             "tenant_client_id": client_id,
             "dataset": args.dataset,
             "test_count": total,
@@ -209,6 +226,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", default="evaluation/retrieval_test_set.json")
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument(
+        "--ingestion-manifest",
+        default="evaluation/retrieval_v1_ingestion_manifest.json",
+    )
     parser.add_argument("--client-id", default=None)
     parser.add_argument("--k", type=int, default=10)
     parser.add_argument("--sparse-k", type=int, default=20)

@@ -53,12 +53,13 @@ After the ingestion and annotation steps are complete, create `evaluation/retrie
 }
 ```
 
-Once the approved annotation CSV has been converted to `evaluation/retrieval_test_set_v2.json` and offline validation passes, run from the repository root with the API container connected to the same database:
+Once the approved annotation CSV has been converted to `evaluation/retrieval_test_set_v2.json` and offline validation passes, run from the repository root with the API, Postgres, Redis, and required dependencies already started. The one-off `compose run` mounts the host `evaluation/` directory into the container so the reviewed dataset and manifest are visible and the result JSON is written back to the host. It reuses the Compose network and environment without replacing the running API service:
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml build api
 docker compose --env-file .env -f infra/docker-compose.yml up -d api
-docker compose --env-file .env -f infra/docker-compose.yml exec -T api \
+docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps \
+  -v "$PWD/evaluation:/app/evaluation" api \
   python -m evaluation.run_sparse_retrieval_benchmark \
   --benchmark-id retrieval-v2 \
   --dataset evaluation/retrieval_test_set_v2.json \

@@ -148,10 +148,3 @@ The development Compose stack is the verified reference environment. A separate 
 
 Before submitting a change, run the relevant Python tests, frontend lint/build, and Compose configuration validation. Pull requests are checked by GitHub Actions for tests, lint/type checks, security, migrations, frontend build, container build, and ingestion smoke tests. A passing CI run validates the tested code paths; it does not replace a live deployment or production acceptance test.
 
-## Architecture overview diagram
-
-The architecture is maintained as source in [`docs/architecture.md`](docs/architecture.md). The historical `docs/image.png` is retained for reference only and is not treated as the authoritative architecture diagram.
-
-## Architecture overview diagram
-
-The architecture is maintained as source in [`docs/architecture.md`](docs/architecture.md), including version-controlled Mermaid diagrams that can be reviewed and updated alongside the implementation. The historical `docs/image.png` is retained for reference only and is not the authoritative architecture diagram.

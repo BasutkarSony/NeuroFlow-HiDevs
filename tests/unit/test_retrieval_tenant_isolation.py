@@ -51,6 +51,11 @@ async def test_sparse_retrieval_is_scoped_to_authenticated_tenant():
     sql, args = db.calls[0]
     assert "JOIN documents AS d ON d.id = c.document_id" in sql
     assert "d.metadata->>'client_id' = $2" in sql
+    assert "plainto_tsquery('english', $1)" in sql
+    assert "to_tsquery(" in sql
+    assert "' | '" in sql
+    assert "strict_query || query_terms.broad_query" in sql
+    assert "search_vector @@ query_terms.strict_query) DESC" in sql
     assert args == ("hybrid retrieval", "tenant-a", 9)
 
 

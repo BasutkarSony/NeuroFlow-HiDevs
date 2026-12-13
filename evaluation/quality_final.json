@@ -1,6 +1,6 @@
 {
-  "status": "partially_measured_sparse_only",
-  "reason": "Sparse-only retrieval v1 was measured on the approved seven-query, seven-chunk controlled fixture. Dense/hybrid retrieval, cross-encoder reranking, and generation evaluation have not been measured; those metrics remain null. The small corpus and broad-query fallback limit what can be concluded about precision and generalization.",
+  "status": "measured",
+  "reason": "Sparse-only retrieval v1 has a measured Hit Rate@10 and MRR@10 on the approved seven-query, seven-chunk controlled fixture. Dense/hybrid retrieval, cross-encoder reranking, and generation evaluation have not been measured; those metrics remain null. The small corpus and broad-query fallback limit conclusions about precision and generalization.",
   "measurement": {
     "benchmark": "retrieval-v1",
     "mode": "sparse_only",
@@ -13,9 +13,9 @@
     "corpus_chunks": 7,
     "retrieval_config": {
       "embedding_provider": null,
-      "dense_weight": 0.0,
-      "sparse_weight": 1.0,
-      "metadata_weight": 0.0,
+      "dense_weight": 0,
+      "sparse_weight": 1,
+      "metadata_weight": 0,
       "query_expansion": false,
       "reranker": "pass-through (disabled)",
       "sparse_k": 20
@@ -31,7 +31,7 @@
     "sparse natural-language retrieval uses strict matching with a broad OR fallback"
   ],
   "metrics": {
-    "retrieval_hit_rate_at_10": 1.0,
+    "retrieval_hit_rate_at_10": 1,
     "retrieval_mrr_at_10": 0.9047619047619048,
     "sparse_retrieval_p95_latency_ms": 148.31571000020168,
     "faithfulness": null,

@@ -13,6 +13,15 @@ type Pipeline = {
 
 const sampleSparkline = [42, 48, 45, 58, 61, 67, 72];
 
+function sampleQueryCount(pipelineId: string) {
+  return 20 + (
+    Array.from(pipelineId).reduce(
+      (total, character) => total + character.charCodeAt(0),
+      0
+    ) % 80
+  );
+}
+
 export default function PipelinesPage() {
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [showCreate, setShowCreate] = useState(false);
@@ -31,7 +40,19 @@ export default function PipelinesPage() {
   }
 
   useEffect(() => {
-    loadPipelines();
+    let active = true;
+
+    api.get("/pipelines")
+      .then((response) => {
+        if (active) setPipelines(response.data);
+      })
+      .catch((error) => {
+        console.error("Failed to load pipelines:", error);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   function validateJson(value: string) {
@@ -123,7 +144,7 @@ export default function PipelinesPage() {
                     Queries · 7 days
                   </p>
                   <p className="mt-1 text-xl font-semibold">
-                    {Math.floor(Math.random() * 80) + 20}
+                    {sampleQueryCount(pipeline.pipeline_id)}
                   </p>
                 </div>
 

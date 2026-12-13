@@ -1,21 +1,44 @@
 {
-  "status": "not_measurable",
-  "reason": "All seven evidence-backed query-to-chunk relevance mappings were approved by the user on 2026-12-13, and the reproducible JSON ground-truth dataset is committed. Live sparse retrieval measurement has not yet been run, so no quality scores are claimed.",
+  "status": "measured",
+  "reason": "Sparse-only retrieval v1 has a measured Hit Rate@10 and MRR@10 on the approved seven-query, seven-chunk controlled fixture. Dense/hybrid retrieval, cross-encoder reranking, and generation evaluation have not been measured; those metrics remain null. The small corpus and broad-query fallback limit conclusions about precision and generalization.",
+  "measurement": {
+    "benchmark": "retrieval-v1",
+    "mode": "sparse_only",
+    "run_id": "87ef68fb-37e6-491a-857f-27d9f0c72062",
+    "started_at": "2026-12-13T16:01:46.329220+00:00",
+    "source_commit": "ae930ee8fdbd3e7f42dee2209ee512c553cca7fb",
+    "ingestion_source_commit": "39f60a4013ed85ab0a5aa5e2421c852d30e5bdb9",
+    "dataset": "evaluation/retrieval_test_set.json",
+    "test_count": 7,
+    "corpus_chunks": 7,
+    "retrieval_config": {
+      "embedding_provider": null,
+      "dense_weight": 0,
+      "sparse_weight": 1,
+      "metadata_weight": 0,
+      "query_expansion": false,
+      "reranker": "pass-through (disabled)",
+      "sparse_k": 20
+    },
+    "latency_scope": "sparse retrieval only; not end-to-end answer latency"
+  },
   "improvements_implemented": [
     "configurable candidate depth",
     "configurable reranker candidate depth",
     "configurable weighted reciprocal-rank fusion",
     "configurable query expansion",
-    "pipeline configuration is consumed by the query API"
+    "pipeline configuration is consumed by the query API",
+    "sparse natural-language retrieval uses strict matching with a broad OR fallback"
   ],
   "metrics": {
-    "retrieval_hit_rate_at_10": null,
-    "retrieval_mrr_at_10": null,
+    "retrieval_hit_rate_at_10": 1,
+    "retrieval_mrr_at_10": 0.9047619047619048,
+    "sparse_retrieval_p95_latency_ms": 148.31571000020168,
     "faithfulness": null,
     "answer_relevance": null,
     "context_precision": null,
     "overall_eval_score": null,
-    "p95_query_latency_ms": null
+    "end_to_end_p95_query_latency_ms": null
   },
   "targets": {
     "retrieval_hit_rate_at_10": ">0.80",
@@ -25,5 +48,11 @@
     "context_precision": ">0.72",
     "overall_eval_score": ">0.75",
     "p95_query_latency_ms": "<4000"
-  }
+  },
+  "limitations": [
+    "Only seven chunks and seven queries were evaluated.",
+    "The broad OR fallback can return many corpus chunks; precision and ranking quality need a larger corpus with hard negatives.",
+    "Dense/hybrid retrieval and cross-encoder reranking were disabled.",
+    "No generation metrics or end-to-end latency were measured."
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "benchmark": "retrieval-v1",
-  "status": "ground_truth_approved_pending_measurement",
+  "status": "sparse_only_measured_additional_modes_pending",
   "approval": {
     "status": "approved",
     "method": "User approval in project conversation",
@@ -16,49 +16,48 @@
     "total_chunks": 7
   },
   "approved_labels": [
-    {
-      "query_id": "Q01",
-      "source_file": "ingestion-lifecycle.csv",
-      "chunk_id": "ae327602-dde0-491c-8393-79b12b7c7ea0"
-    },
-    {
-      "query_id": "Q02",
-      "source_file": "chunking-strategy.csv",
-      "chunk_id": "20fe968e-34d5-4af8-b678-caf81f3efe93"
-    },
-    {
-      "query_id": "Q03",
-      "source_file": "embedding-configuration.csv",
-      "chunk_id": "ecd294a4-e23a-43c3-bf2f-6f34080ec110"
-    },
-    {
-      "query_id": "Q04",
-      "source_file": "hybrid-retrieval.csv",
-      "chunk_id": "1663ccc4-7f1e-41f2-b378-0f307fbf1052"
-    },
-    {
-      "query_id": "Q05",
-      "source_file": "reranking-and-context.csv",
-      "chunk_id": "5dd43436-01d5-426e-8300-33dee1c5968e"
-    },
-    {
-      "query_id": "Q06",
-      "source_file": "evaluation-metrics.csv",
-      "chunk_id": "4f517751-b443-42bd-8b27-d91831e9c23d"
-    },
-    {
-      "query_id": "Q07",
-      "source_file": "tenant-and-provenance.csv",
-      "chunk_id": "bdeb5e57-a343-4c13-96f8-5f171a604982"
-    }
+    {"query_id": "Q01", "source_file": "ingestion-lifecycle.csv", "chunk_id": "ae327602-dde0-491c-8393-79b12b7c7ea0"},
+    {"query_id": "Q02", "source_file": "chunking-strategy.csv", "chunk_id": "20fe968e-34d5-4af8-b678-caf81f3efe93"},
+    {"query_id": "Q03", "source_file": "embedding-configuration.csv", "chunk_id": "ecd294a4-e23a-43c3-bf2f-6f34080ec110"},
+    {"query_id": "Q04", "source_file": "hybrid-retrieval.csv", "chunk_id": "1663ccc4-7f1e-41f2-b378-0f307fbf1052"},
+    {"query_id": "Q05", "source_file": "reranking-and-context.csv", "chunk_id": "5dd43436-01d5-426e-8300-33dee1c5968e"},
+    {"query_id": "Q06", "source_file": "evaluation-metrics.csv", "chunk_id": "4f517751-b443-42bd-8b27-d91831e9c23d"},
+    {"query_id": "Q07", "source_file": "tenant-and-provenance.csv", "chunk_id": "bdeb5e57-a343-4c13-96f8-5f171a604982"}
   ],
+  "sparse_benchmark": {
+    "status": "measured",
+    "run_id": "87ef68fb-37e6-491a-857f-27d9f0c72062",
+    "date": "2026-12-13",
+    "source_commit": "ae930ee8fdbd3e7f42dee2209ee512c553cca7fb",
+    "dataset": "evaluation/retrieval_test_set.json",
+    "test_count": 7,
+    "k": 10,
+    "metrics": {
+      "hit_rate_at_k": 1.0,
+      "mrr_at_k": 0.9047619047619048,
+      "p95_latency_ms": 148.31571000020168
+    },
+    "retrieval_config": {
+      "embedding_provider": null,
+      "dense_weight": 0.0,
+      "sparse_weight": 1.0,
+      "metadata_weight": 0.0,
+      "query_expansion": false,
+      "reranker": "pass-through (disabled)",
+      "sparse_k": 20
+    },
+    "result_file": "evaluation/retrieval_results_sparse_v1.json",
+    "limitations": [
+      "Seven chunks and seven queries only.",
+      "Broad OR fallback may return many chunks; precision/generalization need a larger corpus with hard negatives.",
+      "Latency is sparse retrieval only, not end-to-end answer latency."
+    ]
+  },
   "runtime_observations": {
     "embeddings_provider": "not configured during ingestion",
     "dense_or_hybrid_benchmark": "not run",
-    "sparse_benchmark": "pending live execution",
-    "reranker_execution": "not run",
-    "generation_evaluation": "not run",
-    "metrics": null
+    "cross_encoder_reranker": "disabled in sparse-only run",
+    "generation_evaluation": "not run"
   },
   "privacy_note": "Ephemeral ingestion/document IDs and credentials are intentionally not versioned. Actual chunk UUIDs required for the ground-truth labels are recorded in the annotation template."
 }

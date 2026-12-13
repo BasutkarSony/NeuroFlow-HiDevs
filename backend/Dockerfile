@@ -14,6 +14,7 @@ COPY --from=deps /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.
 COPY --from=deps /usr/local/bin /usr/local/bin
 COPY backend/ .
 COPY pipelines/ ./pipelines/
+COPY evaluation/ ./evaluation/
 COPY infra/ ./infra/
 RUN python - <<'PY'
 from lxml import etree

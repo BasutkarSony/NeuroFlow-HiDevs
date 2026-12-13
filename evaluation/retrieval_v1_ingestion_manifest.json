@@ -1,0 +1,58 @@
+{
+  "benchmark": "retrieval-v1",
+  "status": "candidate_ground_truth_pending_human_review",
+  "ingestion_date": "2026-12-13",
+  "source_commit": "39f60a4013ed85ab0a5aa5e2421c852d30e5bdb9",
+  "corpus": {
+    "files": 7,
+    "completed_ingestions": 7,
+    "chunks_per_file": 1,
+    "total_chunks": 7
+  },
+  "candidate_labels": [
+    {
+      "query_id": "Q01",
+      "source_file": "ingestion-lifecycle.csv",
+      "chunk_id": "ae327602-dde0-491c-8393-79b12b7c7ea0"
+    },
+    {
+      "query_id": "Q02",
+      "source_file": "chunking-strategy.csv",
+      "chunk_id": "20fe968e-34d5-4af8-b678-caf81f3efe93"
+    },
+    {
+      "query_id": "Q03",
+      "source_file": "embedding-configuration.csv",
+      "chunk_id": "ecd294a4-e23a-43c3-bf2f-6f34080ec110"
+    },
+    {
+      "query_id": "Q04",
+      "source_file": "hybrid-retrieval.csv",
+      "chunk_id": "1663ccc4-7f1e-41f2-b378-0f307fbf1052"
+    },
+    {
+      "query_id": "Q05",
+      "source_file": "reranking-and-context.csv",
+      "chunk_id": "5dd43436-01d5-426e-8300-33dee1c5968e"
+    },
+    {
+      "query_id": "Q06",
+      "source_file": "evaluation-metrics.csv",
+      "chunk_id": "4f517751-b443-42bd-8b27-d91831e9c23d"
+    },
+    {
+      "query_id": "Q07",
+      "source_file": "tenant-and-provenance.csv",
+      "chunk_id": "bdeb5e57-a343-4c13-96f8-5f171a604982"
+    }
+  ],
+  "runtime_observations": {
+    "embeddings_provider": "not configured during ingestion",
+    "dense_or_hybrid_benchmark": "not run",
+    "sparse_benchmark": "not run",
+    "reranker_execution": "not run",
+    "generation_evaluation": "not run",
+    "metrics": null
+  },
+  "privacy_note": "Ephemeral ingestion/document IDs and credentials are intentionally not versioned. Actual chunk UUIDs required for the ground-truth labels are recorded in the annotation template."
+}

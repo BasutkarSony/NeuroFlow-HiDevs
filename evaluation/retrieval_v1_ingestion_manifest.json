@@ -1,6 +1,12 @@
 {
   "benchmark": "retrieval-v1",
-  "status": "candidate_ground_truth_pending_human_review",
+  "status": "ground_truth_approved_pending_measurement",
+  "approval": {
+    "status": "approved",
+    "method": "User approval in project conversation",
+    "date": "2026-12-13",
+    "scope": "All seven evidence-backed query-to-chunk relevance mappings"
+  },
   "ingestion_date": "2026-12-13",
   "source_commit": "39f60a4013ed85ab0a5aa5e2421c852d30e5bdb9",
   "corpus": {
@@ -9,7 +15,7 @@
     "chunks_per_file": 1,
     "total_chunks": 7
   },
-  "candidate_labels": [
+  "approved_labels": [
     {
       "query_id": "Q01",
       "source_file": "ingestion-lifecycle.csv",
@@ -49,7 +55,7 @@
   "runtime_observations": {
     "embeddings_provider": "not configured during ingestion",
     "dense_or_hybrid_benchmark": "not run",
-    "sparse_benchmark": "not run",
+    "sparse_benchmark": "pending live execution",
     "reranker_execution": "not run",
     "generation_evaluation": "not run",
     "metrics": null

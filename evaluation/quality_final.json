@@ -1,6 +1,6 @@
 {
   "status": "not_measurable",
-  "reason": "Seven real chunk UUID candidates have been collected, but query-to-chunk relevance labels still require human reviewer sign-off. No approved ground-truth JSON dataset or measured benchmark run exists yet.",
+  "reason": "All seven evidence-backed query-to-chunk relevance mappings were approved by the user on 2026-12-13, and the reproducible JSON ground-truth dataset is committed. Live sparse retrieval measurement has not yet been run, so no quality scores are claimed.",
   "improvements_implemented": [
     "configurable candidate depth",
     "configurable reranker candidate depth",

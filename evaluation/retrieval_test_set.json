@@ -1,0 +1,44 @@
+[
+  {
+    "query": "What is the maximum supported file upload size?",
+    "relevant_chunk_ids": [
+      "ae327602-dde0-491c-8393-79b12b7c7ea0"
+    ]
+  },
+  {
+    "query": "How many tokens are used for fixed-size chunks and overlap?",
+    "relevant_chunk_ids": [
+      "20fe968e-34d5-4af8-b678-caf81f3efe93"
+    ]
+  },
+  {
+    "query": "What happens to embeddings when no provider is configured?",
+    "relevant_chunk_ids": [
+      "ecd294a4-e23a-43c3-bf2f-6f34080ec110"
+    ]
+  },
+  {
+    "query": "Which search methods are combined before reranking?",
+    "relevant_chunk_ids": [
+      "1663ccc4-7f1e-41f2-b378-0f307fbf1052"
+    ]
+  },
+  {
+    "query": "Which cross-encoder reranker does NeuroFlow use?",
+    "relevant_chunk_ids": [
+      "5dd43436-01d5-426e-8300-33dee1c5968e"
+    ]
+  },
+  {
+    "query": "How is MRR calculated when no relevant chunk is retrieved?",
+    "relevant_chunk_ids": [
+      "4f517751-b443-42bd-8b27-d91831e9c23d"
+    ]
+  },
+  {
+    "query": "Why must benchmark labels use chunk UUIDs instead of document UUIDs?",
+    "relevant_chunk_ids": [
+      "bdeb5e57-a343-4c13-96f8-5f171a604982"
+    ]
+  }
+]

@@ -2,9 +2,11 @@
 
 ## Final Status
 
-Status: Ground-truth candidates collected; human review pending; metrics not measurable.
+Status: Ground truth approved and generated; live sparse retrieval measurement pending.
 
-The controlled corpus was ingested in the local NeuroFlow environment on 2026-12-13. Seven real database chunk UUIDs were exported, one for each CSV fixture, and added to the annotation template as evidence-backed candidate labels. These labels are not yet human-approved: reviewer fields remain blank and each row records that sign-off is pending. The benchmark JSON has deliberately not been generated, and no retrieval or generation scores are claimed. The values in `evaluation/quality_final.json` therefore remain null.
+The controlled corpus was ingested in the local NeuroFlow environment on 2026-12-13. Seven real database chunk UUIDs were exported, one for each CSV fixture. The user approved all seven evidence-backed query-to-chunk mappings on 2026-12-13. The reviewed annotations are recorded in `evaluation/retrieval_annotation_template.csv`, and the reproducible dataset is committed at `evaluation/retrieval_test_set.json`.
+
+No retrieval or generation scores are claimed yet. The values in `evaluation/quality_final.json` therefore remain null until the live benchmark produces measured results.
 
 ## Target Metrics
 
@@ -28,15 +30,13 @@ The controlled corpus was ingested in the local NeuroFlow environment on 2026-12
 
 ## Ground-truth requirements
 
-The database defines `chunks.id` as a UUID. Every `relevant_chunk_ids` entry must therefore be an actual chunk UUID collected from the database after corpus ingestion and approved by a human reviewer. Document UUIDs, invented values, and guessed labels are not valid substitutes.
+The database defines `chunks.id` as a UUID. Every `relevant_chunk_ids` entry is an actual chunk UUID collected from the database after corpus ingestion and approved by the user. Document UUIDs, invented values, and guessed labels are not valid substitutes.
 
-Use `evaluation/retrieval_annotation_template.csv` to record the query, expected source, supporting fact, actual relevant chunk UUIDs, reviewer, and notes. The template contains actual chunk UUID candidates collected after ingestion. They remain provisional until a reviewer signs off.
+Use `evaluation/retrieval_annotation_template.csv` as the human-readable record of each query, expected source, supporting fact, actual relevant chunk UUID, reviewer status, and approval note. The controlled corpus and ingestion/annotation procedure are documented in [`evaluation/corpus/README.md`](corpus/README.md).
 
-The controlled corpus and ingestion/annotation procedure are documented in [`evaluation/corpus/README.md`](corpus/README.md).
+## Rebuild the JSON dataset
 
-## Build the JSON dataset from reviewed annotations
-
-The annotation template is the source of truth for human review. Candidate chunk UUIDs are now populated from the completed ingestion export. A reviewer must inspect each stored chunk, confirm or correct each mapping, and fill the reviewer/notes fields before converting the CSV into benchmark JSON with:
+The approved annotation template is the source of truth. Rebuild the JSON file with:
 
 ```bash
 python -m evaluation.build_retrieval_dataset \
@@ -44,22 +44,11 @@ python -m evaluation.build_retrieval_dataset \
   --output evaluation/retrieval_test_set.json
 ```
 
-The builder rejects missing labels, duplicate query IDs, malformed or repeated chunk UUIDs, and missing required columns. It never invents chunk IDs. It creates the JSON file only after the complete CSV passes validation.
+The builder rejects missing labels, duplicate query IDs, malformed or repeated chunk UUIDs, and missing required columns. It never invents chunk IDs.
 
-## Validate a reviewed dataset
+## Validate the approved dataset
 
-After annotation, export the reviewed labels to `evaluation/retrieval_test_set.json`:
-
-```json
-[
-  {
-    "query": "What is the maximum supported file upload size?",
-    "relevant_chunk_ids": ["<actual-chunk-uuid>"]
-  }
-]
-```
-
-Replace the placeholder with the real UUID returned by the database. Then run the offline schema check:
+Run the offline schema check:
 
 ```bash
 python -m tests.benchmarks.retrieval_benchmark --validate-only
@@ -67,17 +56,11 @@ python -m tests.benchmarks.retrieval_benchmark --validate-only
 
 A different dataset path can be supplied with `--dataset`. The validator rejects empty datasets, missing labels, malformed UUIDs, and duplicate relevant IDs. It does not run retrieval and does not produce quality scores.
 
-## Run a measured benchmark
-
-The asynchronous `benchmark(pipeline, dataset, k=10)` function in `tests/benchmarks/retrieval_benchmark.py` measures Hit Rate@K, MRR@K, and P95 retrieval latency when supplied with a configured `RetrievalPipeline` and reviewed dataset. Run it only in a controlled environment with the target corpus ingested and the intended tenant, embedding provider, and reranker configuration selected. Record the source commit and configuration with the result.
-
-The repository currently has no live API URL or credentials wired into a standalone benchmark command. The CI workflow therefore validates the benchmark logic with unit tests; it does not claim live retrieval metrics.
-
-## Sparse-only benchmark runner
+## Run a measured sparse benchmark
 
 A live sparse-only runner is available at `evaluation/run_sparse_retrieval_benchmark.py`. It connects to the configured PostgreSQL database, verifies that every ground-truth chunk UUID exists and belongs to the selected tenant, disables embeddings and query expansion, sets dense/metadata fusion weights to zero, and uses a pass-through reranker so no cross-encoder model is downloaded or initialized.
 
-After the human reviewer signs off the annotation CSV and the JSON dataset has been generated, rebuild the API image so the evaluation tooling is included, then run from the repository root:
+After pulling the approved dataset and rebuilding the API image, run from the repository root:
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml build api
@@ -86,18 +69,19 @@ docker compose --env-file .env -f infra/docker-compose.yml exec -T api \
   python -m evaluation.run_sparse_retrieval_benchmark \
   --dataset evaluation/retrieval_test_set.json \
   --source-commit "$(git rev-parse HEAD)" \
+  --ingestion-manifest evaluation/retrieval_v1_ingestion_manifest.json \
   --output - > evaluation/retrieval_results_sparse_v1.json
 ```
 
-The command writes measured JSON to the host-side output file. It does not call the generation API or alter database records. The output records the run ID, source commit, sparse-only configuration, per-query ranks, Hit Rate@K, MRR@K, and P95 retrieval latency.
+The command writes measured JSON to the host-side output file. It does not call the generation API or alter database records. The output records the run ID, source commit, ingestion source commit, corpus metadata, sparse-only configuration, per-query ranks, Hit Rate@K, MRR@K, and P95 retrieval latency.
 
-## Required next benchmark
+## Remaining benchmark work
 
 1. **Completed:** Ingest all seven CSV fixtures into the controlled local environment; each completed with one chunk.
 2. **Completed:** Export the seven actual `chunks.id` UUIDs from the same database.
-3. **In progress:** Have a reviewer inspect the stored content and confirm or correct all seven candidate relevance mappings in the annotation template.
-4. Generate and validate `evaluation/retrieval_test_set.json` only after reviewer sign-off.
-5. Rebuild the API image with the sparse runner included and execute the measured sparse benchmark using the documented command above.
+3. **Completed:** User approval of all seven query-to-chunk relevance mappings.
+4. **Completed:** Generate and commit `evaluation/retrieval_test_set.json`.
+5. **Next:** Rebuild the API image with the sparse runner included and execute the measured sparse benchmark using the command above.
 6. Run dense/hybrid only after confirming an embedding provider and vectors are available.
 7. Run generation evaluation and latency measurement only when their model/provider prerequisites are configured.
 8. Update `evaluation/quality_final.json` only with measured values and link reproducible result artifacts.

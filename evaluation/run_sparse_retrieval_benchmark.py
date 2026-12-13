@@ -116,6 +116,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
     settings = get_settings()
     client_id = args.client_id or settings.auth_client_id
     dataset = load_dataset(args.dataset)
+    started_at = datetime.now(UTC).isoformat()
     db = await asyncpg.create_pool(
         dsn=settings.postgres_dsn,
         min_size=1,
@@ -178,7 +179,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             "mode": "sparse_only",
             "status": "measured",
             "run_id": str(uuid.uuid4()),
-            "started_at": datetime.now(UTC).isoformat(),
+            "started_at": started_at,
             "source_commit": args.source_commit,
             "tenant_client_id": client_id,
             "dataset": args.dataset,

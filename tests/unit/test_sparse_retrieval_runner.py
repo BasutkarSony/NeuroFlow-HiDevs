@@ -70,7 +70,6 @@ def test_load_ingestion_manifest_rejects_wrong_benchmark(tmp_path):
         load_ingestion_manifest(str(path), "retrieval-v1")
 
 
-
 def test_load_ingestion_manifest_accepts_retrieval_v2(tmp_path):
     path = tmp_path / "manifest.json"
     path.write_text(
@@ -78,7 +77,8 @@ def test_load_ingestion_manifest_accepts_retrieval_v2(tmp_path):
         encoding="utf-8",
     )
 
-    assert load_ingestion_manifest(str(path), "retrieval-v2")["benchmark"] == "retrieval-v2"
+    manifest = load_ingestion_manifest(str(path), "retrieval-v2")
+    assert manifest["benchmark"] == "retrieval-v2"
 
 
 def test_load_ingestion_manifest_rejects_v1_manifest_for_v2_run(tmp_path):

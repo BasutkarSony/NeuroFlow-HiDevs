@@ -75,6 +75,9 @@ services:
 
   worker:
     restart: unless-stopped
+    # The worker runs ARQ, not an HTTP server; don't inherit the API image healthcheck.
+    healthcheck:
+      disable: true
     build:
       context: ..
       dockerfile: backend/Dockerfile

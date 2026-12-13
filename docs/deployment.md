@@ -49,9 +49,8 @@ Compose file: `infra/docker-compose.prod.yml`
 The file is intended for a single Docker host with a reverse proxy. Before relying on it, the production file must be validated against the actual application settings, entrypoints, storage mounts, image build targets, TLS certificate lifecycle, persistent volumes, and restore strategy.
 
 Current repository findings:
-- The production worker command is `python -m worker`, which resolves to `backend/worker.py`; that file is currently a placeholder sleep loop, **not** the ARQ ingestion worker. Do not use the present production worker service for real ingestion.
-- The production Redis configuration does not match the tested local queue configuration: AOF persistence is absent and `allkeys-lru` can evict queue data under memory pressure. Queue data must not be silently evicted.
-- The API and worker services do not mount the shared ingestion-data volume used by the local stack.
+- The production worker command has been corrected to use the ARQ `WorkerSettings` entrypoint instead of the unused placeholder `backend/worker.py`; this Compose change still requires a production runtime test.
+- The production Redis configuration now enables AOF persistence and `noeviction`, and the API and worker share the `ingestion_data` volume. Validate this behavior with the intended production workload and storage/backup strategy.
 - The Nginx configuration requires `infra/nginx/certs/server.crt` and `server.key`; the repository contains a certificate file, but no matching private key was found. A production TLS keypair must be provisioned securely outside Git.
 - The frontend uses Next.js standalone output and the Dockerfile has a `runtime` target. Verify its build configuration and health/readiness in the target environment.
 - Replicas, resource limits, read-only filesystems, and dropped capabilities need an actual production smoke test; Compose support and runtime behavior depend on the chosen deployment mode.

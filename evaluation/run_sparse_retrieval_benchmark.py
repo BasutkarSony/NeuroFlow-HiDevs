@@ -69,7 +69,7 @@ def load_dataset(path: str) -> list[dict[str, Any]]:
     return validated
 
 
-def load_ingestion_manifest(path: str) -> dict[str, Any]:
+def load_ingestion_manifest(path: str, benchmark_id: str) -> dict[str, Any]:
     source = Path(path)
     if not source.is_file():
         raise FileNotFoundError(f"Ingestion manifest not found: {path}")
@@ -77,8 +77,10 @@ def load_ingestion_manifest(path: str) -> dict[str, Any]:
         manifest = json.loads(source.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ValueError(f"Ingestion manifest is not valid JSON: {path}") from exc
-    if not isinstance(manifest, dict) or manifest.get("benchmark") != "retrieval-v1":
-        raise ValueError("Ingestion manifest does not describe retrieval-v1.")
+    if not isinstance(manifest, dict) or manifest.get("benchmark") != benchmark_id:
+        raise ValueError(
+            f"Ingestion manifest does not describe {benchmark_id}."
+        )
     return manifest
 
 
@@ -128,7 +130,9 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
     settings = get_settings()
     client_id = args.client_id or settings.auth_client_id
     dataset = load_dataset(args.dataset)
-    ingestion_manifest = load_ingestion_manifest(args.ingestion_manifest)
+    ingestion_manifest = load_ingestion_manifest(
+        args.ingestion_manifest, args.benchmark_id
+    )
     started_at = datetime.now(UTC).isoformat()
     db = await asyncpg.create_pool(
         dsn=settings.postgres_dsn,
@@ -188,7 +192,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
 
         total = len(dataset)
         return {
-            "benchmark": "retrieval-v1",
+            "benchmark": args.benchmark_id,
             "mode": "sparse_only",
             "status": "measured",
             "run_id": str(uuid.uuid4()),
@@ -224,6 +228,7 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--benchmark-id", default="retrieval-v1")
     parser.add_argument("--dataset", default="evaluation/retrieval_test_set.json")
     parser.add_argument("--source-commit", required=True)
     parser.add_argument(

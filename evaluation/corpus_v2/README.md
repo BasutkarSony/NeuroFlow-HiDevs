@@ -35,6 +35,40 @@ This is a versioned expansion of the v1 controlled corpus. It is deliberately se
 9. Run offline validation against the v2 JSON. This validates schema and UUID formatting only; the live runner must still verify that every UUID exists and belongs to the selected tenant.
 10. Execute sparse-only first. Run dense/hybrid and cross-encoder evaluation only when the embedding provider, stored vectors, and reranker runtime are actually configured. Keep mode-specific output files and all unmeasured metrics null.
 
+### Run the v2 sparse-only benchmark
+
+After the ingestion and annotation steps are complete, create `evaluation/retrieval_v2_ingestion_manifest.json` using observed values from the run. It must include the benchmark identifier and the actual source commit, ingestion date, and corpus counts. For example (replace every null with an observed value; do not guess):
+
+```json
+{
+  "benchmark": "retrieval-v2",
+  "status": "ingested_and_annotated",
+  "source_commit": null,
+  "ingestion_date": null,
+  "corpus": {
+    "files": 4,
+    "completed_ingestions": null,
+    "total_chunks": null
+  }
+}
+```
+
+Once the approved annotation CSV has been converted to `evaluation/retrieval_test_set_v2.json` and offline validation passes, run from the repository root with the API container connected to the same database:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml build api
+docker compose --env-file .env -f infra/docker-compose.yml up -d api
+docker compose --env-file .env -f infra/docker-compose.yml exec -T api \
+  python -m evaluation.run_sparse_retrieval_benchmark \
+  --benchmark-id retrieval-v2 \
+  --dataset evaluation/retrieval_test_set_v2.json \
+  --source-commit "$(git rev-parse HEAD)" \
+  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \
+  --output - > evaluation/retrieval_results_sparse_v2.json
+```
+
+The runner verifies that every labelled chunk UUID exists in the selected tenant before calculating metrics. The `--benchmark-id` value must match the manifest's `benchmark` field. The v1 default remains `retrieval-v1`, preserving the existing v1 command and result format.
+
 ## Chunking expectations
 
 The CSV extractor emits Markdown table pages in blocks of up to 100 rows when a file has fewer than 1000 rows. The chunker then applies fixed-size splitting to table pages. These fixtures contain one long content row each, so they are intended to exercise multi-chunk splitting; the actual number of stored chunks depends on extraction output and chunker behavior and must be measured after ingestion. No chunk count is asserted here.

@@ -43,8 +43,8 @@ After the ingestion and annotation steps are complete, create `evaluation/retrie
 {
   "benchmark": "retrieval-v2",
   "status": "ingested_and_annotated",
-  "source_commit": "<commit used for ingestion>",
-  "ingestion_date": "<YYYY-MM-DD>",
+  "source_commit": null,
+  "ingestion_date": null,
   "corpus": {
     "files": 4,
     "completed_ingestions": null,
@@ -64,7 +64,7 @@ docker compose --env-file .env -f infra/docker-compose.yml exec -T api \\
   --dataset evaluation/retrieval_test_set_v2.json \\
   --source-commit "$(git rev-parse HEAD)" \\
   --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \\
-  --output evaluation/retrieval_results_sparse_v2.json
+  --output - > evaluation/retrieval_results_sparse_v2.json
 ```
 
 The runner verifies that every labelled chunk UUID exists in the selected tenant before calculating metrics. The `--benchmark-id` value must match the manifest's `benchmark` field. The v1 default remains `retrieval-v1`, preserving the existing v1 command and result format.

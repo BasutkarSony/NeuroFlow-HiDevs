@@ -80,6 +80,34 @@ docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps \
 
 The runner verifies that every labelled chunk UUID exists in the selected tenant before calculating metrics. The `--benchmark-id` value must match the manifest's `benchmark` field. The v1 default remains `retrieval-v1`, preserving the existing v1 command and result format.
 
+### Compare retrieval depths
+
+The runner exposes `--k` and `--sparse-k` separately. After the same reviewed v2 dataset and manifest are in place, measure at least `k=3` and `k=10` using separate result files. Keep `sparse-k` fixed at 20 so this comparison changes the returned result depth, not the candidate pool:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps \\
+  -v "$PWD/evaluation:/app/evaluation" api \\
+  python -m evaluation.run_sparse_retrieval_benchmark \\
+  --benchmark-id retrieval-v2 \\
+  --dataset evaluation/retrieval_test_set_v2.json \\
+  --source-commit "$(git rev-parse HEAD)" \\
+  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \\
+  --k 3 --sparse-k 20 \\
+  --output evaluation/retrieval_results_sparse_v2_at3.json
+
+docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps \\
+  -v "$PWD/evaluation:/app/evaluation" api \\
+  python -m evaluation.run_sparse_retrieval_benchmark \\
+  --benchmark-id retrieval-v2 \\
+  --dataset evaluation/retrieval_test_set_v2.json \\
+  --source-commit "$(git rev-parse HEAD)" \\
+  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \\
+  --k 10 --sparse-k 20 \\
+  --output evaluation/retrieval_results_sparse_v2_at10.json
+```
+
+Compare Hit Rate and MRR at each `k`; do not interpret Hit Rate@10 as evidence of precision. Keep the corpus, labels, tenant, and candidate depth fixed across both runs. Record each run's latency separately and treat small-sample P95 as descriptive only.
+
 ## Chunking expectations
 
 The CSV extractor emits Markdown table pages in blocks of up to 100 rows when a file has fewer than 1000 rows. The chunker then applies fixed-size splitting to table pages. These fixtures contain one long content row each, so they are intended to exercise multi-chunk splitting; the actual number of stored chunks depends on extraction output and chunker behavior and must be measured after ingestion. No chunk count is asserted here.

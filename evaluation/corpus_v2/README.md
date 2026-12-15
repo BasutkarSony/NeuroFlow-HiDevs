@@ -19,6 +19,12 @@ This is a versioned expansion of the v1 controlled corpus. It is deliberately se
 
 **No v2 ground truth or benchmark result is claimed.** The candidate questions must be checked against the chunks produced by the target environment. The source CSVs are controlled fixtures derived from the current repository implementation. They are not user documentation or an assertion that every configured provider is active in a deployment.
 
+## Controlled Codespace ingestion record
+
+The eight source fixtures were ingested into the dedicated `neuroflow-v2-benchmark` tenant on 2026-12-15. The observed run completed all eight ingestions and produced 13 stored chunks. The source branch head at ingestion was `d0e8a2aec12b78c7f4d227d24bf779f59a042d29`.
+
+This records ingestion completion only. Chunk-level relevance annotation, independent review, and benchmark execution are still pending. Live document and chunk UUIDs remain outside the repository because they are environment-specific. Do not treat this ingestion record as approval of the 24 candidate queries or their labels.
+
 ## Ingestion and annotation workflow
 
 1. Pull this branch into the controlled Codespace and inspect the diff.

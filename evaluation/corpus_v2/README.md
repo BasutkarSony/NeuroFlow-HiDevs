@@ -85,24 +85,24 @@ The runner verifies that every labelled chunk UUID exists in the selected tenant
 The runner exposes `--k` and `--sparse-k` separately. After the same reviewed v2 dataset and manifest are in place, measure at least `k=3` and `k=10` using separate result files. Keep `sparse-k` fixed at 20 so this comparison changes the returned result depth, not the candidate pool:
 
 ```bash
-docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps \\
-  -v "$PWD/evaluation:/app/evaluation" api \\
-  python -m evaluation.run_sparse_retrieval_benchmark \\
-  --benchmark-id retrieval-v2 \\
-  --dataset evaluation/retrieval_test_set_v2.json \\
-  --source-commit "$(git rev-parse HEAD)" \\
-  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \\
-  --k 3 --sparse-k 20 \\
+docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps \
+  -v "$PWD/evaluation:/app/evaluation" api \
+  python -m evaluation.run_sparse_retrieval_benchmark \
+  --benchmark-id retrieval-v2 \
+  --dataset evaluation/retrieval_test_set_v2.json \
+  --source-commit "$(git rev-parse HEAD)" \
+  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \
+  --k 3 --sparse-k 20 \
   --output evaluation/retrieval_results_sparse_v2_at3.json
 
-docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps \\
-  -v "$PWD/evaluation:/app/evaluation" api \\
-  python -m evaluation.run_sparse_retrieval_benchmark \\
-  --benchmark-id retrieval-v2 \\
-  --dataset evaluation/retrieval_test_set_v2.json \\
-  --source-commit "$(git rev-parse HEAD)" \\
-  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \\
-  --k 10 --sparse-k 20 \\
+docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps \
+  -v "$PWD/evaluation:/app/evaluation" api \
+  python -m evaluation.run_sparse_retrieval_benchmark \
+  --benchmark-id retrieval-v2 \
+  --dataset evaluation/retrieval_test_set_v2.json \
+  --source-commit "$(git rev-parse HEAD)" \
+  --ingestion-manifest evaluation/retrieval_v2_ingestion_manifest.json \
+  --k 10 --sparse-k 20 \
   --output evaluation/retrieval_results_sparse_v2_at10.json
 ```
 

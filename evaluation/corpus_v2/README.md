@@ -25,6 +25,14 @@ The eight source fixtures were ingested into the dedicated `neuroflow-v2-benchma
 
 This records ingestion completion only. Chunk-level relevance annotation, independent review, and benchmark execution are still pending. Live document and chunk UUIDs remain outside the repository because they are environment-specific. Do not treat this ingestion record as approval of the 24 candidate queries or their labels.
 
+## Fixture correction after initial ingestion
+
+A review of provisional sparse-retrieval results found that three passages in two proposed decoy files contained information that partially answered candidate questions:
+- `DEC-EVAL-04` in `hard-negatives/measurement-decoys.csv` overlapped with V2-Q21.
+- `DEC-TEN-02` and `DEC-TEN-03` in `hard-negatives/tenant-decoys.csv` overlapped with V2-Q18.
+
+Those passages were revised on 2026-12-16 in commit `a3c6abae48cbb933d1f8abecede696b4873937c2`. The original 2026-12-15 database ingestion and all diagnostics produced from it still contain the earlier passage text. Re-ingest the revised measurement and tenant decoy fixtures into the same controlled tenant, inspect their newly stored chunks, and refresh the local manifest and provisional annotations before running any new diagnostic. Do not reuse old chunk UUIDs for the revised files. The existing diagnostic metrics are historical observations for the previous fixture contents, not results for the corrected corpus.
+
 ## Ingestion and annotation workflow
 
 1. Pull this branch into the controlled Codespace and inspect the diff.

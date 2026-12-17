@@ -54,10 +54,20 @@ def build_dataset(input_path: str | Path = DEFAULT_INPUT) -> list[dict[str, Any]
                     f"Row {row_number} ({query_id}) must include a human reviewer "
                     "and evidence notes before benchmarking."
                 )
-            reviewer_status = reviewer.casefold()
-            if any(
-                marker in reviewer_status
-                for marker in ("ai-assisted", "provisional", "pending", "unreviewed")
+            reviewer_status = " ".join(
+                reviewer.casefold().replace("-", " ").replace("_", " ").split()
+            )
+            blocked_statuses = (
+                "ai assisted",
+                "provisional",
+                "pending",
+                "unreviewed",
+                "not reviewed",
+                "awaiting review",
+                "tbd",
+            )
+            if reviewer_status in {"reviewer", "human", "unknown"} or any(
+                marker in reviewer_status for marker in blocked_statuses
             ):
                 raise ValueError(
                     f"Row {row_number} ({query_id}) is marked as provisional or "

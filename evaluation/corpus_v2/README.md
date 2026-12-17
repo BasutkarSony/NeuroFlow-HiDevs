@@ -17,13 +17,13 @@ This is a versioned expansion of the v1 controlled corpus. It is deliberately se
 
 ## Important status
 
-**No v2 ground truth or benchmark result is claimed.** The candidate questions must be checked against the chunks produced by the target environment. The source CSVs are controlled fixtures derived from the current repository implementation. They are not user documentation or an assertion that every configured provider is active in a deployment.
+**No human-approved v2 ground truth or publishable benchmark result is claimed.** The candidate questions and all AI-assisted chunk labels remain provisional until independently reviewed against the stored chunks. The source CSVs are controlled fixtures derived from the current repository implementation. They are not user documentation or an assertion that every configured provider is active in a deployment.
 
 ## Controlled Codespace ingestion record
 
 The eight source fixtures were ingested into the dedicated `neuroflow-v2-benchmark` tenant on 2026-12-15. The observed run completed all eight ingestions and produced 13 stored chunks. The source branch head at ingestion was `d0e8a2aec12b78c7f4d227d24bf779f59a042d29`.
 
-This records ingestion completion only. Chunk-level relevance annotation, independent review, and benchmark execution are still pending. Live document and chunk UUIDs remain outside the repository because they are environment-specific. Do not treat this ingestion record as approval of the 24 candidate queries or their labels.
+This records ingestion completion only. The original ingestion is historical and was superseded for diagnostics by a corrected r2 ingestion after the decoy revisions described below. Live document and chunk UUIDs remain outside the repository because they are environment-specific. Do not treat ingestion completion as approval of the 24 candidate queries or their labels.
 
 ## Fixture correction after initial ingestion
 
@@ -31,7 +31,18 @@ A review of provisional sparse-retrieval results found that three passages in tw
 - `DEC-EVAL-04` in `hard-negatives/measurement-decoys.csv` overlapped with V2-Q21.
 - `DEC-TEN-02` and `DEC-TEN-03` in `hard-negatives/tenant-decoys.csv` overlapped with V2-Q18.
 
-Those passages were revised on 2026-12-16 in commit `a3c6abae48cbb933d1f8abecede696b4873937c2`. The original 2026-12-15 database ingestion and all diagnostics produced from it still contain the earlier passage text. Re-ingest the revised measurement and tenant decoy fixtures into the same controlled tenant, inspect their newly stored chunks, and refresh the local manifest and provisional annotations before running any new diagnostic. Do not reuse old chunk UUIDs for the revised files. The existing diagnostic metrics are historical observations for the previous fixture contents, not results for the corrected corpus.
+Those passages were revised on 2026-12-16 in commit `a3c6abae48cbb933d1f8abecede696b4873937c2`. The original 2026-12-15 database ingestion and its diagnostics contain the earlier passage text. The corrected eight-fixture corpus was subsequently re-ingested into the isolated `neuroflow-v2-benchmark-r2` tenant on 2026-12-16 from source commit `6922159153b162cb75740023aa843b1256d1d242`; all eight ingestions completed and produced 13 chunks. The local manifest and provisional annotations were rebuilt from the corrected stored chunks. Environment-specific document and chunk UUIDs remain uncommitted. The r2 ingestion record supersedes the original ingestion for exploratory diagnostics, but does not approve the labels.
+
+## Exploratory diagnostic findings (provisional)
+
+The corrected r2 corpus was used for read-only sparse-ranking diagnostics over the 24 candidate queries. The local dataset and labels were AI-assisted and have not received independent human review; therefore, the following are engineering observations only, not approved benchmark claims.
+
+- Existing sparse ordering: provisional Hit@3 23/24 (0.9583), MRR@3 0.8056; Hit@10 24/24 (1.0000), MRR@10 0.8139.
+- Ordering by strict match, then matched query-term count, then PostgreSQL rank improved Q21 from rank 5 to 4, but moved Q18 from rank 2 to 5 and reduced Hit@3 to 22/24. It was rejected.
+- PostgreSQL score-first with matched-term coverage as a tie-breaker, and experimental 1%, 5%, and 10% coverage boosts, did not improve the result. Q21 remained at rank 5; Q18 moved from rank 2 to 3; MRR was lower than the existing ordering.
+- Decision: retain the current retrieval implementation. No application code or ranking behavior is changed by this corpus PR. Revisit ranking only with independently reviewed labels and a stronger relevance signal.
+
+The diagnostics used sparse-only retrieval with the corrected r2 tenant and a fixed candidate depth. They are not a substitute for independent annotation review, broader evaluation, or a production-quality retrieval benchmark.
 
 ## Ingestion and annotation workflow
 

@@ -62,6 +62,9 @@ def test_build_dataset_converts_reviewed_csv_to_benchmark_schema(tmp_path):
         {"reviewer": ""},
         {"notes": ""},
         {"reviewer": "AI-assisted provisional; independent review pending"},
+        {"reviewer": "AI assisted"},
+        {"reviewer": "awaiting review"},
+        {"reviewer": "reviewer"},
         {"reviewer": "reviewer-1 (unreviewed)"},
     ],
 )

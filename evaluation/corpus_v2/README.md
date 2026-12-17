@@ -44,6 +44,18 @@ The corrected r2 corpus was used for read-only sparse-ranking diagnostics over t
 
 The diagnostics used sparse-only retrieval with the corrected r2 tenant and a fixed candidate depth. They are not a substitute for independent annotation review, broader evaluation, or a production-quality retrieval benchmark.
 
+## Annotation build guard
+
+`evaluation.build_retrieval_dataset` now fails closed unless every row has:
+
+- a non-empty `reviewer` value;
+- non-empty evidence `notes`;
+- a reviewer value that is not marked `AI-assisted`, `provisional`, `pending`, or `unreviewed`;
+- at least one valid, non-duplicate relevant chunk UUID.
+
+This is a workflow guard, not proof of reviewer identity or independent review quality. Reviewers must still inspect the stored chunk text, verify tenant ownership, and record defensible evidence. The live benchmark runner independently verifies that labelled UUIDs exist in the selected tenant.
+
+V2-Q06 was also narrowed to match the stored fixture evidence: all-table pages use fixed-size; otherwise an `h1` page selects hierarchical; otherwise more than 50 pages select semantic; remaining pages use fixed-size. The empty-page branch is intentionally excluded because it is not documented by the stored fixture chunks.
 ## Ingestion and annotation workflow
 
 1. Pull this branch into the controlled Codespace and inspect the diff.

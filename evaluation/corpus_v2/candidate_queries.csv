@@ -4,7 +4,7 @@ V2-Q02,What does the CSV extractor produce for files with at least 1000 rows?,in
 V2-Q03,What tokenizer and overlap are used by fixed-size chunking?,ingestion-and-chunking.csv,"cl100k_base tokenizer; 512-token window; 64-token overlap.",Semantic chunking threshold,
 V2-Q04,When is hierarchical chunking selected?,ingestion-and-chunking.csv,"When an extracted page carries h1 heading metadata.",Semantic chunking page-count condition,
 V2-Q05,What happens when semantic chunking is selected without an embedding provider?,ingestion-and-chunking.csv,"The implementation falls back to fixed-size splitting.",Dense retrieval provider requirement,
-V2-Q06,How does NeuroFlow choose between semantic and hierarchical chunking?,ingestion-and-chunking.csv,"An h1 page selects hierarchical chunking; otherwise more than 50 pages can select semantic chunking.",CSV table handling,
+V2-Q06,What are the chunker strategy-selection checks in order?,ingestion-and-chunking.csv,"All-table pages use fixed-size; otherwise any h1 page selects hierarchical; otherwise more than 50 pages select semantic; remaining pages use fixed-size.",CSV table handling,
 V2-Q07,What is the difference between a document UUID and a chunk UUID?,ingestion-and-chunking.csv,"Each persisted chunk has its own UUID distinct from its parent document UUID.",Ingestion job identifier,
 V2-Q08,How are strict and broad sparse query matches ordered?,retrieval-and-ranking.csv,"Strict-query matches are ordered before broad-only matches, then rank is used.",Dense vector distance ordering,
 V2-Q09,What happens to dense retrieval when no embedding provider is configured?,retrieval-and-ranking.csv,"The dense branch returns an empty result list.",Sparse fallback behavior,

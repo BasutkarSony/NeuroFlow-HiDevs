@@ -15,6 +15,8 @@ REQUIRED_COLUMNS = {
     "expected_source_file",
     "supporting_fact",
     "relevant_chunk_ids",
+    "reviewer",
+    "notes",
 }
 
 
@@ -39,11 +41,37 @@ def build_dataset(input_path: str | Path = DEFAULT_INPUT) -> list[dict[str, Any]
             source_file = (row.get("expected_source_file") or "").strip()
             supporting_fact = (row.get("supporting_fact") or "").strip()
             raw_ids = (row.get("relevant_chunk_ids") or "").strip()
+            reviewer = (row.get("reviewer") or "").strip()
+            notes = (row.get("notes") or "").strip()
 
             if not query_id or not query or not source_file or not supporting_fact:
                 raise ValueError(
                     f"Row {row_number} must include query_id, query, "
                     "expected_source_file, and supporting_fact."
+                )
+            if not reviewer or not notes:
+                raise ValueError(
+                    f"Row {row_number} ({query_id}) must include a human reviewer "
+                    "and evidence notes before benchmarking."
+                )
+            reviewer_status = " ".join(
+                reviewer.casefold().replace("-", " ").replace("_", " ").split()
+            )
+            blocked_statuses = (
+                "ai assisted",
+                "provisional",
+                "pending",
+                "unreviewed",
+                "not reviewed",
+                "awaiting review",
+                "tbd",
+            )
+            if reviewer_status in {"reviewer", "human", "unknown"} or any(
+                marker in reviewer_status for marker in blocked_statuses
+            ):
+                raise ValueError(
+                    f"Row {row_number} ({query_id}) is marked as provisional or "
+                    "pending review; complete human review before benchmarking."
                 )
             if query_id in seen_query_ids:
                 raise ValueError(f"Row {row_number} repeats query_id {query_id!r}.")

@@ -31,7 +31,7 @@ def annotation(**overrides):
         "supporting_fact": "The upload limit is 25 MiB.",
         "relevant_chunk_ids": str(uuid.uuid4()),
         "reviewer": "reviewer-1",
-        "notes": "",
+        "notes": "Verified against stored chunk content.",
     }
     row.update(overrides)
     return row
@@ -55,6 +55,25 @@ def test_build_dataset_converts_reviewed_csv_to_benchmark_schema(tmp_path):
         }
     ]
 
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"reviewer": ""},
+        {"notes": ""},
+        {"reviewer": "AI-assisted provisional; independent review pending"},
+        {"reviewer": "AI assisted"},
+        {"reviewer": "awaiting review"},
+        {"reviewer": "reviewer"},
+        {"reviewer": "reviewer-1 (unreviewed)"},
+    ],
+)
+def test_build_dataset_rejects_unreviewed_annotations(tmp_path, overrides):
+    source = tmp_path / "annotations.csv"
+    write_annotations(source, [annotation(**overrides)])
+
+    with pytest.raises(ValueError, match="review|reviewer|evidence notes"):
+        build_dataset(source)
 
 def test_build_dataset_rejects_blank_ground_truth(tmp_path):
     source = tmp_path / "annotations.csv"

@@ -63,6 +63,8 @@ async def benchmark(
     dataset = validate_dataset(dataset)
     hits = 0
     reciprocal_ranks = []
+    precisions = []
+    recalls = []
     latencies = []
 
     for item in dataset:
@@ -73,19 +75,21 @@ async def benchmark(
         if not isinstance(result, dict) or not isinstance(result.get("chunks_used"), list):
             raise ValueError("Retrieval pipeline must return a chunks_used list.")
 
-        chunks = result["chunks_used"]
+        chunks = result["chunks_used"][:k]
         if any(not hasattr(chunk, "chunk_id") for chunk in chunks):
             raise ValueError("Every retrieved chunk must expose a chunk_id.")
 
         relevant = set(item["relevant_chunk_ids"])
+        retrieved_ids = [str(chunk.chunk_id) for chunk in chunks]
         rank = next(
             (
                 index
-                for index, chunk in enumerate(chunks, start=1)
-                if str(chunk.chunk_id) in relevant
+                for index, chunk_id in enumerate(retrieved_ids, start=1)
+                if chunk_id in relevant
             ),
             None,
         )
+        retrieved_relevant = set(retrieved_ids) & relevant
 
         if rank is not None:
             hits += 1
@@ -93,12 +97,17 @@ async def benchmark(
         else:
             reciprocal_ranks.append(0.0)
 
+        precisions.append(len(retrieved_relevant) / k)
+        recalls.append(len(retrieved_relevant) / len(relevant))
+
     total = len(dataset)
     return {
         "test_count": total,
         "k": k,
         "hit_rate_at_k": hits / total,
         "mrr_at_k": sum(reciprocal_ranks) / total,
+        "precision_at_k": sum(precisions) / total,
+        "recall_at_k": sum(recalls) / total,
         "p95_latency_ms": percentile(latencies, 0.95),
     }
 

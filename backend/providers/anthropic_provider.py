@@ -84,13 +84,16 @@ class AnthropicProvider(BaseLLMProvider):
 
         system_message, api_messages = self._prepare_messages(messages)
 
+        request_options = dict(kwargs)
+        max_tokens = request_options.pop("max_tokens", 1024)
+
         for attempt in range(3):
             try:
                 request = {
                     "model": self.model,
                     "messages": api_messages,
-                    "max_tokens": kwargs.pop("max_tokens", 1024),
-                    **kwargs,
+                    "max_tokens": max_tokens,
+                    **request_options,
                 }
 
                 if system_message:
@@ -145,13 +148,16 @@ class AnthropicProvider(BaseLLMProvider):
     ):
         system_message, api_messages = self._prepare_messages(messages)
 
+        request_options = dict(kwargs)
+        max_tokens = request_options.pop("max_tokens", 1024)
+
         for attempt in range(3):
             try:
                 request = {
                     "model": self.model,
                     "messages": api_messages,
-                    "max_tokens": kwargs.pop("max_tokens", 1024),
-                    **kwargs,
+                    "max_tokens": max_tokens,
+                    **request_options,
                 }
 
                 if system_message:

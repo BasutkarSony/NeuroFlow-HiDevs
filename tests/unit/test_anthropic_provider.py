@@ -73,3 +73,40 @@ async def test_stream_yields_text_from_anthropic_async_stream():
     ]
 
     assert tokens == ["Hello", " world"]
+
+
+
+@pytest.mark.asyncio
+async def test_complete_preserves_request_options_after_rate_limit_retry(monkeypatch):
+    from backend.providers import anthropic_provider as provider_module
+
+    class FakeRateLimitError(Exception):
+        pass
+
+    monkeypatch.setattr(provider_module, "RateLimitError", FakeRateLimitError)
+    sleep = AsyncMock()
+    monkeypatch.setattr(provider_module.asyncio, "sleep", sleep)
+
+    provider = AnthropicProvider(api_key="test-key")
+    response = SimpleNamespace(
+        usage=SimpleNamespace(input_tokens=10, output_tokens=5),
+        content=[SimpleNamespace(type="text", text="Recovered")],
+        stop_reason="end_turn",
+    )
+    create = AsyncMock(side_effect=[FakeRateLimitError("rate limited"), response])
+    provider.client = SimpleNamespace(
+        messages=SimpleNamespace(create=create)
+    )
+
+    result = await provider.complete(
+        [ChatMessage(role="user", content="Retry safely.")],
+        max_tokens=64,
+        temperature=0.2,
+    )
+
+    assert result.content == "Recovered"
+    assert create.await_count == 2
+    assert create.await_args_list[0].kwargs == create.await_args_list[1].kwargs
+    assert create.await_args_list[0].kwargs["max_tokens"] == 64
+    assert create.await_args_list[0].kwargs["temperature"] == 0.2
+    sleep.assert_awaited_once()

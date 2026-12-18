@@ -161,18 +161,22 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         latencies = []
         hits = 0
         reciprocal_ranks = []
+        precisions = []
+        recalls = []
         details = []
         for item in dataset:
             started = perf_counter()
             result = await pipeline.retrieve(item["query"], k=args.k)
             latencies.append((perf_counter() - started) * 1000)
-            chunks = result.get("chunks_used", [])
+            chunks = result.get("chunks_used", [])[:args.k]
             relevant = set(item["relevant_chunk_ids"])
+            returned_ids = [str(chunk.chunk_id) for chunk in chunks]
+            retrieved_relevant = set(returned_ids) & relevant
             rank = next(
                 (
                     position
-                    for position, chunk in enumerate(chunks, start=1)
-                    if str(chunk.chunk_id) in relevant
+                    for position, chunk_id in enumerate(returned_ids, start=1)
+                    if chunk_id in relevant
                 ),
                 None,
             )
@@ -181,12 +185,16 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             else:
                 hits += 1
                 reciprocal_ranks.append(1.0 / rank)
+            precisions.append(len(retrieved_relevant) / args.k)
+            recalls.append(len(retrieved_relevant) / len(relevant))
             details.append(
                 {
                     "query": item["query"],
                     "hit": rank is not None,
                     "rank": rank,
-                    "returned_chunk_ids": [str(chunk.chunk_id) for chunk in chunks],
+                    "relevant_retrieved": len(retrieved_relevant),
+                    "relevant_total": len(relevant),
+                    "returned_chunk_ids": returned_ids,
                 }
             )
 
@@ -218,6 +226,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             "metrics": {
                 "hit_rate_at_k": hits / total,
                 "mrr_at_k": sum(reciprocal_ranks) / total,
+                "precision_at_k": sum(precisions) / total,
+                "recall_at_k": sum(recalls) / total,
                 "p95_latency_ms": percentile(latencies, 0.95),
             },
             "details": details,

@@ -84,6 +84,22 @@ def load_ingestion_manifest(path: str, benchmark_id: str) -> dict[str, Any]:
     return manifest
 
 
+def precision_recall_at_k(
+    retrieved_chunk_ids: list[str],
+    relevant_chunk_ids: list[str],
+    k: int,
+) -> tuple[float, float]:
+    """Return precision@k and recall@k for one query."""
+    if k < 1:
+        raise ValueError("k must be greater than zero.")
+    relevant = set(relevant_chunk_ids)
+    if not relevant:
+        raise ValueError("At least one relevant chunk ID is required.")
+    retrieved = retrieved_chunk_ids[:k]
+    relevant_retrieved = len(set(retrieved) & relevant)
+    return relevant_retrieved / k, relevant_retrieved / len(relevant)
+
+
 def percentile(values: list[float], fraction: float) -> float:
     if not values:
         raise ValueError("Cannot calculate a percentile from no measurements.")
@@ -161,6 +177,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
         latencies = []
         hits = 0
         reciprocal_ranks = []
+        precisions = []
+        recalls = []
         details = []
         for item in dataset:
             started = perf_counter()
@@ -181,12 +199,20 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             else:
                 hits += 1
                 reciprocal_ranks.append(1.0 / rank)
+            returned_ids = [str(chunk.chunk_id) for chunk in chunks]
+            precision, recall = precision_recall_at_k(
+                returned_ids, item["relevant_chunk_ids"], args.k
+            )
+            precisions.append(precision)
+            recalls.append(recall)
             details.append(
                 {
                     "query": item["query"],
                     "hit": rank is not None,
                     "rank": rank,
-                    "returned_chunk_ids": [str(chunk.chunk_id) for chunk in chunks],
+                    "precision_at_k": precision,
+                    "recall_at_k": recall,
+                    "returned_chunk_ids": returned_ids,
                 }
             )
 
@@ -218,6 +244,8 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             "metrics": {
                 "hit_rate_at_k": hits / total,
                 "mrr_at_k": sum(reciprocal_ranks) / total,
+                "precision_at_k": sum(precisions) / total,
+                "recall_at_k": sum(recalls) / total,
                 "p95_latency_ms": percentile(latencies, 0.95),
             },
             "details": details,

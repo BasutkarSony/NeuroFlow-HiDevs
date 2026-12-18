@@ -110,6 +110,8 @@ def test_benchmark_reports_hit_rate_mrr_and_latency():
     assert result["k"] == 2
     assert result["hit_rate_at_k"] == 0.5
     assert result["mrr_at_k"] == 0.25
+    assert result["precision_at_k"] == 0.25
+    assert result["recall_at_k"] == 0.5
     assert result["p95_latency_ms"] >= 0
 
 

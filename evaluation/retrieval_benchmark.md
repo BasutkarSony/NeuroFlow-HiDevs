@@ -24,6 +24,17 @@ This is a **small controlled sparse-retrieval baseline**, not evidence of produc
 
 The run used no embedding provider, dense weight 0, sparse weight 1, metadata weight 0, query expansion disabled, and a pass-through reranker. Dense/hybrid retrieval, cross-encoder reranking, and generation evaluation were not measured. Their metrics remain null.
 
+## Ranking-quality metrics
+
+New benchmark runs also report:
+
+- **Precision@K:** relevant unique chunks returned in the top K divided by K. This penalizes broad retrieval that returns many irrelevant chunks.
+- **Recall@K:** relevant unique chunks returned in the top K divided by the number of labelled relevant chunks for that query.
+- **Hit Rate@K:** fraction of queries with at least one relevant chunk in the top K.
+- **MRR@K:** mean reciprocal rank of the first relevant chunk.
+
+Precision and recall are macro-averaged across queries. Precision uses K as its denominator even when fewer than K chunks are returned. Existing committed v1 results predate these metrics; do not backfill or estimate them. Rerun the live benchmark against the same approved dataset to obtain measured values.
+
 ## Target metrics
 
 | Metric | Target |
